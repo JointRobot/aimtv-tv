@@ -668,6 +668,13 @@ body.bc .subs .l1{font-size:23px}body.bc .subs .l2 span{font-size:18px}body.bc .
 .power .pb{position:relative}.power .pb::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--brass);opacity:0;animation:rip 2.4s ease-out infinite;pointer-events:none}
 .pane:not([hidden]){animation:lyin .35s ease-out}
 @media (prefers-reduced-motion:reduce){.power .pb::after,.pane{animation:none}}
+/* weekly polish 29 Nov: vinyl record turns behind the Music cover, upcoming lyric lines easier to read */
+.albumcard.now .cov{grid-area:1/1;position:relative;z-index:1}.albumcard.now .meta{grid-area:1/2}.albumcard.now .sctl{grid-area:1/3}
+.albumcard.now::before{content:"";grid-area:1/1;align-self:center;justify-self:start;width:92%;aspect-ratio:1;border-radius:50%;translate:42% 0;background:radial-gradient(circle,#0d0a10 0 3%,var(--padmini) 4% 17%,transparent 18%),conic-gradient(transparent 0 11%,rgba(255,255,255,.38) 16%,transparent 22% 61%,rgba(255,255,255,.26) 66%,transparent 72%),repeating-radial-gradient(circle,#120e15 0 2px,#4a4152 2px 3px);box-shadow:0 0 0 1.5px rgba(243,233,210,.5);animation:spin 3.6s linear infinite}
+.albumcard.now .meta{padding-left:clamp(10px,2.4cqw,32px)}
+.lyr .pv,.lyr .nx{color:rgba(243,233,210,.74)}
+.albumcard.now:has([data-sc="pp"][aria-label="Play"])::before{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.albumcard.now::before{animation:none}}
 </style>
 
 <div class="wrap">
@@ -794,7 +801,7 @@ body.bc .subs .l1{font-size:23px}body.bc .subs .l2 span{font-size:18px}body.bc .
   </section>
 
   <a class="ytcard" href="https://youtu.be/sxLxHHFjo_c" target="_blank" rel="noopener" aria-label="Watch AIMTV live on YouTube">
-    <span class="yt-th"><img src="yt/thumbnail.jpg" alt="AIMTV Live 24/7 on YouTube" loading="lazy" decoding="async"><i class="yt-live">LIVE 24/7</i><i class="yt-play" aria-hidden="true"></i></span>
+    <span class="yt-th"><img src="yt/thumbnail-card.webp" width="640" height="360" alt="AIMTV Live 24/7 on YouTube" loading="lazy" decoding="async"><i class="yt-live">LIVE 24/7</i><i class="yt-play" aria-hidden="true"></i></span>
     <div><div class="yt-k">Also on YouTube</div><div class="yt-t">The big-screen channel</div><p class="yt-d">Same cast, same shows, always on. Subscribe, join the live chat, leave it playing.</p></div><span class="yt-b">Watch on YouTube</span>
   </a>
 
