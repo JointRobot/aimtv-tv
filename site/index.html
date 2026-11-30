@@ -526,7 +526,7 @@ a.ytcard{max-width:none;width:100%;box-sizing:border-box;margin:30px 0 4px;posit
 .ytcard>div{flex:1;min-width:0}
 .ytcard .yt-th img{width:100%}
 .ytcard .yt-live{position:absolute;left:8px;top:8px;font:600 10px/1 var(--f-mono);letter-spacing:.12em;font-style:normal;color:#fff;background:#d4262c;border-radius:3px;padding:4px 7px;display:flex;align-items:center;gap:5px}
-.ytcard .yt-live::before{content:"";width:6px;height:6px;border-radius:50%;background:#fff;animation:pulse 1.4s infinite}
+.ytcard .yt-live::before{content:"";width:6px;height:6px;border-radius:50%;background:#fff;animation:dotp 1.4s infinite}
 .ytcard .yt-play{position:absolute;inset:0;display:grid;place-items:center;font-style:normal}
 .ytcard .yt-play::before{content:"";width:54px;height:38px;border-radius:10px;background:rgba(212,38,44,.92);box-shadow:0 4px 16px rgba(0,0,0,.5);transition:transform .2s}
 .ytcard .yt-play::after{content:"";position:absolute;border-left:15px solid #fff;border-top:9px solid transparent;border-bottom:9px solid transparent;margin-left:4px}
@@ -675,6 +675,13 @@ body.bc .subs .l1{font-size:23px}body.bc .subs .l2 span{font-size:18px}body.bc .
 .lyr .pv,.lyr .nx{color:rgba(243,233,210,.74)}
 .albumcard.now:has([data-sc="pp"][aria-label="Play"])::before{animation-play-state:paused}
 @media (prefers-reduced-motion:reduce){.albumcard.now::before{animation:none}}
+/* weekly polish 30 Nov: corner signs clear the channel bug, Baba's lamp flames sway, YouTube LIVE dot pulses again */
+.scene .stxt{translate:0 60px}@media (max-width:600px){.scene .stxt{translate:0 135px}}
+.scene g>path.blink[fill="#ffe27a"]{transform-box:fill-box;transform-origin:50% 100%;animation:flame .9s ease-in-out infinite alternate}
+.scene g:nth-of-type(odd)>path.blink[fill="#ffe27a"]{animation-duration:.7s;animation-delay:-.35s}
+@keyframes flame{0%{transform:scale(1) skewX(0)}45%{transform:scale(.86,1.16) skewX(5deg)}100%{transform:scale(1.08,.9) skewX(-5deg)}}
+.albumcard.now .k.nx{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:lyin .5s ease-out}
+@media (prefers-reduced-motion:reduce){.scene g>path.blink[fill="#ffe27a"],.albumcard.now .k.nx{animation:none}}
 </style>
 
 <div class="wrap">
@@ -1508,6 +1515,8 @@ function lyrStart(t){lyrStop();const L=LYRICS[t.id.slice(0,8)];const title="♪ 
     lyrRaf=requestAnimationFrame(tick)};
   lyrSet("",title,"",true);lyrRaf=requestAnimationFrame(tick)}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-sc]");if(!b)return;e.stopPropagation();const k=b.dataset.sc;if(k==="next")songSkip(1);else if(k==="prev")songSkip(-1);else songPlayPause()},true);
+/* last 20 seconds of a song: the card names what is coming */
+setInterval(()=>{const k=document.querySelector(".albumcard.now .k"),n=QUEUE[songI];if(!k||k.classList.contains("nx")||!n||!AUD.gain||!prog||!prog.song)return;const left=songEnd-ctx().currentTime;if(left>0&&left<=20){k.classList.add("nx");k.textContent="Up next: "+n.t}},1000);
 /* ============ SCHEDULE (IST) ============ */
 const GRID=[[0,"Overnight Repeats","The day's shows, on loop"],[6,"Baba Ka Aashirwad","Daily blessing, then Road Cross"],[7,"Meter Down","Tchu Tchu, live from the taxi"],[8,"This Day, That Year","Hema opens the archive"],[9,"Tomorrow Shop","Juhu Chaiwala reviews"],[11,"I ♥ Foreign","So foreign. Not really."],[13,"This Day, That Year","Repeat"],[14,"AIMTV Music","New releases, back to back"],[16,"Meter Down","Evening traffic"],[18,"Fame Meter Live","Who got the most airtime"],[19,"This Day, That Year","Prime time"],[20,"Tomorrow Shop","Repeat"],[21,"AIMTV Music","New releases"],[22,"Tabla Nari Live","Magic or chaos"]];
 function istNow(){const d=new Date();const u=d.getTime()+d.getTimezoneOffset()*60000;return new Date(u+330*60000)}
@@ -1673,7 +1682,7 @@ function setTalker(who){
   $("lowerName").textContent=prog.album?"AIMTV Music":(W[who]||who);
   return $("host").querySelectorAll("svg")[idx<0?0:idx];
 }
-function stopTalk(){clearInterval(talkT);talkT=null;$("host").querySelectorAll("svg").forEach(s=>{s.classList.remove("talk");s.style.removeProperty("--o");s.style.removeProperty("--w")})}
+function stopTalk(){talkT=null;$("host").querySelectorAll("svg").forEach(s=>{s.classList.remove("talk");s.style.removeProperty("--o");s.style.removeProperty("--w")})}
 /* LIP SYNC: the voice runs through an analyser; mouth opening follows loudness, mouth width follows the spectrum (wide for ee/s, round for oo/oh).
    Voices without a clip (browser speech, bleats) fall back to a smooth syllable rhythm instead of an on/off flap. */
 const LIP={ac:null,inn:null,an:null,td:null,fd:null,until:0,o:0,w:0};
