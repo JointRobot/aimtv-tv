@@ -682,6 +682,9 @@ body.bc .subs .l1{font-size:23px}body.bc .subs .l2 span{font-size:18px}body.bc .
 @keyframes flame{0%{transform:scale(1) skewX(0)}45%{transform:scale(.86,1.16) skewX(5deg)}100%{transform:scale(1.08,.9) skewX(-5deg)}}
 .albumcard.now .k.nx{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:lyin .5s ease-out}
 @media (prefers-reduced-motion:reduce){.scene g>path.blink[fill="#ffe27a"],.albumcard.now .k.nx{animation:none}}
+
+/* polish 6 Dec: readable mini show logos, show-picker edge fade, channel number shadow */
+.slogo.lg-travel{padding-left:11px}.slogo.lg-meter{padding-bottom:7px}.slogo.lg-stunt b,.slogo.lg-stunt i{background:#17110d;padding:1px 3px;text-shadow:none}.whofilter.more{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent)}.bug small{text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.9)}
 </style>
 
 <div class="wrap">
@@ -2128,5 +2131,6 @@ setSoundUI();
   if(a&&a.state==="running"){powerOn();return}
   $("power").hidden=false;
   if(a&&a.resume)a.resume().then(()=>{if(a.state==="running")powerOn()}).catch(()=>{});})();
+;(()=>{const f=$("whofilter"),m=()=>f.classList.toggle("more",f.scrollLeft+f.clientWidth<f.scrollWidth-4);f.addEventListener("scroll",m,{passive:true});addEventListener("resize",m);document.fonts&&document.fonts.ready.then(m);setTimeout(m,600)})();
 </script>
 </html>
