@@ -685,6 +685,13 @@ body.bc .subs .l1{font-size:23px}body.bc .subs .l2 span{font-size:18px}body.bc .
 
 /* polish 6 Dec: readable mini show logos, show-picker edge fade, channel number shadow */
 .slogo.lg-travel{padding-left:11px}.slogo.lg-meter{padding-bottom:7px}.slogo.lg-stunt b,.slogo.lg-stunt i{background:#17110d;padding:1px 3px;text-shadow:none}.whofilter.more{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent)}.bug small{text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.9)}
+/* weekly polish 7 Dec: CRT switch-on flash, ticker label shine, glow on chart #1 */
+@keyframes crt{0%{filter:brightness(3.2) contrast(1.4) saturate(0)}25%{filter:brightness(1.7) saturate(.4)}100%{filter:none}}
+.screen:has(#power[hidden]){animation:crt .55s ease-out}
+@keyframes lsh{0%,80%{background-position:160% 0}100%{background-position:-60% 0}}
+.ticker .lbl{background-image:linear-gradient(100deg,transparent 40%,rgba(255,255,255,.38) 50%,transparent 60%);background-size:260% 100%;background-repeat:no-repeat;animation:lsh 9s linear infinite}
+.chart li:first-child .rk{text-shadow:0 0 12px rgba(242,194,48,.55)}
+@media (prefers-reduced-motion:reduce){.screen:has(#power[hidden]),.ticker .lbl{animation:none}}
 </style>
 
 <div class="wrap">
