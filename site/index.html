@@ -692,6 +692,10 @@ body.bc .subs .l1{font-size:23px}body.bc .subs .l2 span{font-size:18px}body.bc .
 .ticker .lbl{background-image:linear-gradient(100deg,transparent 40%,rgba(255,255,255,.38) 50%,transparent 60%);background-size:260% 100%;background-repeat:no-repeat;animation:lsh 9s linear infinite}
 .chart li:first-child .rk{text-shadow:0 0 12px rgba(242,194,48,.55)}
 @media (prefers-reduced-motion:reduce){.screen:has(#power[hidden]),.ticker .lbl{animation:none}}
+/* phones: full song title on two lines, one-line chart button, all three World tabs in view */
+@container (max-width:480px){.albumcard.now h5{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:13px;line-height:1.1}}
+@container (max-width:300px){.lyr .nx{display:none}}
+@media (max-width:480px){.playchart{white-space:nowrap}.charts .box h3{flex-wrap:wrap;gap:8px;align-items:center}.tabrow.world .tabs{gap:0}.tabrow.world .tabs button{flex:1 0 auto;font-size:13px;letter-spacing:.03em;padding:9px 6px 7px}}
 </style>
 
 <div class="wrap">
@@ -1667,7 +1671,7 @@ function showProg(p){
   }
   prog=p;line=0;
   $("scene").innerHTML=SCENES[p.scene]();
-  const shotOf=c=>{const n=SHOTN[c]==null?Math.floor(Math.random()*4):SHOTN[c]+1;SHOTN[c]=n;const seq=p.cast.length===1?["","shot-c","shot-m2","shot-c"]:[""];return seq[n%seq.length]};
+  const shotOf=c=>{const n=SHOTN[c]==null?Math.floor(Math.random()*4):SHOTN[c]+1;SHOTN[c]=n;const close=/^(devi|animation|baba)$/.test(c)?"shot-m2":"shot-c";/* tall headgear: no tight close-up */const seq=p.cast.length===1?["",close,"shot-m2",close]:[""];return seq[n%seq.length]};
   const shots=p.cast.map(shotOf);
   $("host").innerHTML=p.cast.map((c,i)=>{if(shots[i]==="shot-f"){const f=fullOf(c);if(f)return f;shots[i]="shot-m2"}return P[c]()}).join("");
   const svgs=$("host").querySelectorAll("svg");
