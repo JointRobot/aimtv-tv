@@ -696,6 +696,18 @@ body.bc .subs .l1{font-size:23px}body.bc .subs .l2 span{font-size:18px}body.bc .
 @container (max-width:480px){.albumcard.now h5{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:13px;line-height:1.1}}
 @container (max-width:300px){.lyr .nx{display:none}}
 @media (max-width:480px){.playchart{white-space:nowrap}.charts .box h3{flex-wrap:wrap;gap:8px;align-items:center}.tabrow.world .tabs{gap:0}.tabrow.world .tabs button{flex:1 0 auto;font-size:13px;letter-spacing:.03em;padding:9px 6px 7px}}
+/* polish 14 Dec */
+.shw .shwh .who{background:none;border:0;overflow:visible}
+.card .cat .chip{white-space:nowrap;align-self:flex-start}
+.cbneedle{transform-origin:100px 176px;animation:cbneedle 3.4s ease-in-out infinite}
+.cbant{opacity:0;animation:cbant 1.7s ease-in-out infinite}
+.fdscan{animation:fdscan 1.9s ease-in-out infinite alternate}
+@keyframes cbneedle{0%,100%{transform:rotate(-70deg)}45%{transform:rotate(30deg)}55%{transform:rotate(12deg)}68%{transform:rotate(36deg)}}
+@keyframes cbant{50%{opacity:.55}}
+@keyframes fdscan{to{transform:translateX(48px)}}
+@supports (animation-timeline:view()){.chart .nm .bar{overflow:clip}.chart .nm .bar i{transform-origin:0 50%;animation:barin linear both;animation-timeline:view();animation-range:entry 0% cover 28%}}
+@keyframes barin{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.cbneedle,.cbant,.fdscan,.chart .nm .bar i{animation:none}}
 </style>
 
 <div class="wrap">
@@ -1004,14 +1016,14 @@ function chaibot(){const id="cb"+(++_fid);return `<svg viewBox="0 0 200 240" xml
 <rect x="46" y="126" width="108" height="112" rx="18" fill="url(#${id}m)" stroke="${INK}" stroke-width="2.4"/>
 <rect x="46" y="150" width="108" height="9" fill="#5f676c" opacity=".7"/><rect x="46" y="198" width="108" height="9" fill="#5f676c" opacity=".7"/>
 <g fill="#444a4e">${[56,70,130,144].flatMap(x=>[154,202].map(y=>`<circle cx="${x}" cy="${y}" r="2"/>`)).join("")}</g>
-<rect x="88" y="206" width="24" height="22" rx="4" fill="#c8962e" stroke="${INK}" stroke-width="2"/><path d="M92 214H108" stroke="#fff" stroke-opacity=".5" stroke-width="2"/><circle cx="100" cy="176" r="12" fill="#2b2f33" stroke="${INK}" stroke-width="2"/><path d="M100 176L106 170" stroke="#e8622c" stroke-width="2.4" stroke-linecap="round"/>
+<rect x="88" y="206" width="24" height="22" rx="4" fill="#c8962e" stroke="${INK}" stroke-width="2"/><path d="M92 214H108" stroke="#fff" stroke-opacity=".5" stroke-width="2"/><circle cx="100" cy="176" r="12" fill="#2b2f33" stroke="${INK}" stroke-width="2"/><path class="cbneedle" d="M100 176L106 170" stroke="#e8622c" stroke-width="2.4" stroke-linecap="round"/>
 <path d="M62 134Q58 180 66 226" stroke="#fff" stroke-opacity=".28" stroke-width="5" fill="none" stroke-linecap="round"/>
 <rect x="92" y="112" width="16" height="20" fill="#6f777c" stroke="${INK}" stroke-width="2"/>
 <circle cx="100" cy="80" r="42" fill="url(#${id}h)" stroke="${INK}" stroke-width="2.6"/>
 <path d="M64 62Q72 42 92 38" stroke="#fff" stroke-opacity=".6" stroke-width="4" fill="none" stroke-linecap="round"/>
 <g class="eyes"><circle cx="84" cy="74" r="8.5" fill="#15191c" stroke="${INK}" stroke-width="1.6"/><circle cx="116" cy="74" r="8.5" fill="#15191c" stroke="${INK}" stroke-width="1.6"/><circle cx="84" cy="74" r="4.4" fill="#5fe0a0"/><circle cx="116" cy="74" r="4.4" fill="#5fe0a0"/><circle cx="86" cy="72" r="1.8" fill="#fff"/><circle cx="118" cy="72" r="1.8" fill="#fff"/></g>
 <path d="M100 97C88 90 74 92 66 102C62 93 70 85 80 88C88 90 94 92 100 94C106 92 112 90 120 88C130 85 138 93 134 102C126 92 112 90 100 97Z" fill="#17110e" stroke="${INK}" stroke-width="1.6"/>
-<rect class="mouth" x="90" y="106" width="20" height="4" rx="2" fill="#2a2a2a"/><circle cx="100" cy="36" r="6" fill="#c8962e" stroke="${INK}" stroke-width="2"/></svg>`}
+<rect class="mouth" x="90" y="106" width="20" height="4" rx="2" fill="#2a2a2a"/><circle class="cbant" cx="100" cy="36" r="12" fill="#ffd76a"/><circle cx="100" cy="36" r="6" fill="#c8962e" stroke="${INK}" stroke-width="2"/></svg>`}
 function dog(){const id="dg"+(++_fid);return `<svg viewBox="0 0 200 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Animation the dog">
 <defs><radialGradient id="${id}f" cx=".4" cy=".3" r=".85"><stop offset="0" stop-color="#3a3a3e"/><stop offset=".6" stop-color="#17171a"/><stop offset="1" stop-color="#0a0a0c"/></radialGradient><linearGradient id="${id}w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf7ee"/><stop offset="1" stop-color="#d9d2c4"/></linearGradient></defs>
 <path d="M36 240C42 196 68 176 100 176C132 176 158 196 164 240Z" fill="url(#${id}w)" stroke="${INK}" stroke-width="2.4"/><path d="M44 232C50 206 68 192 88 188" stroke="#000" stroke-opacity=".12" stroke-width="3" fill="none"/>
@@ -1059,7 +1071,7 @@ function helmet(){const id="fd"+(++_fid);return `<svg viewBox="0 0 200 240" xmln
 <path d="M52 112C52 58 76 38 100 38C124 38 148 58 148 112L148 152Q100 170 52 152Z" fill="url(#${id}h)" stroke="${INK}" stroke-width="2.6"/>
 <path d="M60 70C66 52 82 44 100 44" stroke="#fff" stroke-opacity=".38" stroke-width="5" fill="none" stroke-linecap="round"/>
 <path d="M132 56C144 70 148 90 148 112L148 152Q140 156 128 158L130 70Z" fill="url(#${id}g)" stroke="${INK}" stroke-width="2"/><circle cx="139" cy="112" r="11" fill="#f0c85a" stroke="#7a5612" stroke-width="3"/><circle cx="139" cy="112" r="5" fill="#c8962e" stroke="#7a5612" stroke-width="1.6"/>
-<path d="M70 98H122" stroke="#e04aa8" stroke-opacity=".28" stroke-width="10" stroke-linecap="round"/><path d="M68 98H124" stroke="#ff7ac8" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/>
+<path d="M70 98H122" stroke="#e04aa8" stroke-opacity=".28" stroke-width="10" stroke-linecap="round"/><path d="M68 98H124" stroke="#ff7ac8" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/><ellipse class="fdscan" cx="72" cy="98" rx="6" ry="2.4" fill="#ffe6f6"/>
 <g class="mouth">${[0,1,2,3,4,5].map(i=>`<rect x="${68+i*9.4}" y="${120-(i>2?(5-i):i)*1.6}" width="6.4" height="6" rx="1.4" fill="#e04aa8" stroke="#7a1a58" stroke-width="1"/>`).join("")}</g>
 <circle cx="80" cy="58" r="3.4" fill="#fff" opacity=".85"/></svg>`}
 const P={
