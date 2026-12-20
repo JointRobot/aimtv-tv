@@ -19,19 +19,38 @@ import subprocess
 from pathlib import Path
 from PIL import ImageFont
 
+_LOCAL = Path.home() / ".fonts"
+
+
+def _pick(*candidates: str) -> str:
+    """Prefer a font installed beside this tooling, else the system copy.
+
+    The sandbox and the stream box keep these faces in different places, and
+    the calibration below measures real files, so the path has to resolve on
+    whichever machine is running.
+    """
+    for c in candidates:
+        if Path(c).is_file():
+            return c
+        local = _LOCAL / Path(c).name
+        if local.is_file():
+            return str(local)
+    return candidates[-1]
+
+
 FONT_FILES = {
-    "Anton": "/usr/share/fonts/truetype/google-fonts/ofl/anton/Anton-Regular.ttf",
-    "Liberation Sans Narrow": "/usr/share/fonts/truetype/liberation/LiberationSansNarrow-Regular.ttf",
-    "Archivo Black": "/usr/share/fonts/truetype/google-fonts/ofl/archivoblack/ArchivoBlack-Regular.ttf",
+    "Anton": _pick("/usr/share/fonts/truetype/google-fonts/ofl/anton/Anton-Regular.ttf"),
+    "Liberation Sans Narrow": _pick("/usr/share/fonts/truetype/liberation/LiberationSansNarrow-Regular.ttf"),
+    "Archivo Black": _pick("/usr/share/fonts/truetype/google-fonts/ofl/archivoblack/ArchivoBlack-Regular.ttf"),
     "Inter Display Black": "/usr/share/fonts/opentype/inter/InterDisplay-Black.otf",
     "Inter Display Thin": "/usr/share/fonts/opentype/inter/InterDisplay-Thin.otf",
     "TeX Gyre Heros Cn": "/usr/share/texmf/fonts/opentype/public/tex-gyre/texgyreheroscn-regular.otf",
-    "FreeSerif": "/usr/share/fonts/truetype/freefont/FreeSerif.ttf",
+    "FreeSerif": _pick("/usr/share/fonts/truetype/freefont/FreeSerif.ttf"),
     "DejaVu Sans": "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-    "Caveat": "/usr/local/share/fonts/hand/caveat.ttf",
-    "Permanent Marker": "/usr/local/share/fonts/hand/permanent-marker.ttf",
+    "Caveat": _pick("/usr/local/share/fonts/hand/caveat.ttf"),
+    "Permanent Marker": _pick("/usr/local/share/fonts/hand/permanent-marker.ttf"),
     "Nothing You Could Do": "/usr/local/share/fonts/hand/nothing-you-could-do.ttf",
-    "Montserrat": "/usr/share/fonts/truetype/google-fonts/ofl/montserrat/Montserrat[wght].ttf",
+    "Montserrat": _pick("/usr/share/fonts/truetype/google-fonts/ofl/montserrat/Montserrat[wght].ttf"),
 }
 
 # ASS applies its own line spacing; this approximates it for height fitting.
