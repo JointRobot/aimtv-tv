@@ -1,0 +1,370 @@
+#!/usr/bin/env python3
+"""
+Upload the rendered catalogue to YouTube.
+
+Standard library only -- no pip install on the stream box, nothing to drift.
+
+Auth is the OAuth device-code flow, because the client in the Cloud project is
+a "TV and Limited Input" client and because this runs headless: there is no
+browser here to catch a redirect. The flow prints a URL and a short code, a
+human approves once, and the refresh token is kept at .secrets/token.json.
+
+Quota, for reference (checked against Google's own calculator):
+  videos.insert       1 unit, from a SEPARATE 100-calls/day bucket
+  thumbnails.set      50 units   } these three share the
+  playlists.insert    50 units   } 10,000-unit/day
+  playlistItems.insert 50 units  } general bucket
+So 29 videos + 7 playlists + 30 placements + 29 thumbnails is about 4,800
+general units -- comfortable. The binding limit is the 100 inserts/day, not
+the units. Quota resets at midnight Pacific.
+
+Videos go up PRIVATE. Use --schedule to set publishAt instead, which drips
+them out rather than dumping thirty videos into subscribers' feeds at once.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import mimetypes
+import os
+import random
+import ssl
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SECRETS = HERE / ".secrets"
+CLIENT = SECRETS / "client.json"
+TOKEN = SECRETS / "token.json"
+VIDEOS = HERE / "videos"
+THUMBS = HERE / "thumbs"
+STATE = HERE / "uploaded.json"
+
+DEVICE_URL = "https://oauth2.googleapis.com/device/code"
+TOKEN_URL = "https://oauth2.googleapis.com/token"
+API = "https://www.googleapis.com/youtube/v3"
+UPLOAD = "https://www.googleapis.com/upload/youtube/v3"
+SCOPES = " ".join([
+    "https://www.googleapis.com/auth/youtube.upload",
+    "https://www.googleapis.com/auth/youtube",
+    "https://www.googleapis.com/auth/youtube.force-ssl",
+])
+CHUNK = 8 * 1024 * 1024
+CTX = ssl.create_default_context()
+
+
+# ----------------------------------------------------------------- http
+
+def _req(url, data=None, headers=None, method=None, raw=False, retries=5):
+    """One HTTP call with backoff on the failures that are worth retrying."""
+    for attempt in range(retries):
+        req = urllib.request.Request(url, data=data, method=method)
+        for k, v in (headers or {}).items():
+            req.add_header(k, v)
+        try:
+            with urllib.request.urlopen(req, context=CTX, timeout=300) as r:
+                body = r.read()
+                if raw:
+                    return r.status, dict(r.headers), body
+                return json.loads(body) if body else {}
+        except urllib.error.HTTPError as e:
+            body = e.read()
+            # 308 is the resumable protocol's "keep going", not an error.
+            if raw and e.code in (308, 200, 201):
+                return e.code, dict(e.headers), body
+            if e.code in (500, 502, 503, 504) and attempt < retries - 1:
+                time.sleep((2 ** attempt) + random.random())
+                continue
+            if raw:
+                return e.code, dict(e.headers), body
+            raise RuntimeError(f"HTTP {e.code} {url}\n{body[:800].decode(errors='replace')}")
+        except (urllib.error.URLError, TimeoutError):
+            if attempt < retries - 1:
+                time.sleep((2 ** attempt) + random.random())
+                continue
+            raise
+    raise RuntimeError("unreachable")
+
+
+def _form(d):
+    return urllib.parse.urlencode(d).encode()
+
+
+# ----------------------------------------------------------------- auth
+
+def _client():
+    cfg = json.loads(CLIENT.read_text())
+    return cfg[next(iter(cfg))]
+
+
+def authorise() -> dict:
+    c = _client()
+    r = _req(DEVICE_URL, _form({"client_id": c["client_id"], "scope": SCOPES}),
+             {"Content-Type": "application/x-www-form-urlencoded"})
+    print("\n" + "=" * 58)
+    print("  Open:  " + r["verification_url"])
+    print("  Code:  " + r["user_code"])
+    print("=" * 58 + "\n  waiting for approval...", flush=True)
+
+    interval = max(5, int(r.get("interval", 5)))
+    deadline = time.time() + int(r.get("expires_in", 1800))
+    while time.time() < deadline:
+        time.sleep(interval)
+        res = _req(TOKEN_URL, _form({
+            "client_id": c["client_id"], "client_secret": c["client_secret"],
+            "device_code": r["device_code"],
+            "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+        }), {"Content-Type": "application/x-www-form-urlencoded"}, raw=True)
+        status, _, body = res
+        data = json.loads(body) if body else {}
+        if status == 200:
+            data["obtained_at"] = time.time()
+            SECRETS.mkdir(exist_ok=True)
+            TOKEN.write_text(json.dumps(data))
+            os.chmod(TOKEN, 0o600)
+            print("  authorised\n")
+            return data
+        err = data.get("error")
+        if err == "authorization_pending":
+            continue
+        if err == "slow_down":
+            interval += 5
+            continue
+        raise RuntimeError(f"device flow failed: {data}")
+    raise RuntimeError("device code expired before approval")
+
+
+def access_token() -> str:
+    if not TOKEN.is_file():
+        return authorise()["access_token"]
+    tok = json.loads(TOKEN.read_text())
+    if time.time() < tok.get("obtained_at", 0) + tok.get("expires_in", 3600) - 120:
+        return tok["access_token"]
+    c = _client()
+    fresh = _req(TOKEN_URL, _form({
+        "client_id": c["client_id"], "client_secret": c["client_secret"],
+        "refresh_token": tok["refresh_token"], "grant_type": "refresh_token",
+    }), {"Content-Type": "application/x-www-form-urlencoded"})
+    tok.update(fresh)
+    tok["obtained_at"] = time.time()
+    TOKEN.write_text(json.dumps(tok))
+    os.chmod(TOKEN, 0o600)
+    return tok["access_token"]
+
+
+def auth_header():
+    return {"Authorization": "Bearer " + access_token()}
+
+
+# ----------------------------------------------------------------- upload
+
+def upload_video(path: Path, meta: dict, publish_at: str | None) -> str:
+    body = {
+        "snippet": {
+            "title": meta["title"],
+            "description": meta["description"],
+            "tags": meta.get("tags", [])[:60],
+            "categoryId": "10",                 # Music
+        },
+        "status": {
+            "privacyStatus": "private",
+            "selfDeclaredMadeForKids": False,
+            "license": "youtube",
+        },
+    }
+    if publish_at:
+        body["status"]["publishAt"] = publish_at
+
+    size = path.stat().st_size
+    raw = json.dumps(body).encode()
+    status, headers, resp = _req(
+        f"{UPLOAD}/videos?uploadType=resumable&part=snippet,status",
+        raw,
+        {**auth_header(), "Content-Type": "application/json; charset=UTF-8",
+         "X-Upload-Content-Length": str(size),
+         "X-Upload-Content-Type": "video/mp4"},
+        raw=True)
+    if status not in (200, 201):
+        raise RuntimeError(f"could not start upload ({status}): {resp[:500]}")
+    session = headers.get("Location") or headers.get("location")
+    if not session:
+        raise RuntimeError("no resumable session URL returned")
+
+    sent = 0
+    with path.open("rb") as fh:
+        while sent < size:
+            fh.seek(sent)
+            chunk = fh.read(CHUNK)
+            end = sent + len(chunk) - 1
+            st, hd, bd = _req(session, chunk, {
+                "Content-Length": str(len(chunk)),
+                "Content-Range": f"bytes {sent}-{end}/{size}",
+            }, method="PUT", raw=True)
+            if st in (200, 201):
+                print(f"      100%")
+                return json.loads(bd)["id"]
+            if st == 308:
+                # Trust the server's offset, never the local counter: a
+                # partially received chunk makes them disagree.
+                rng = hd.get("Range") or hd.get("range")
+                sent = int(rng.split("-")[1]) + 1 if rng else sent + len(chunk)
+                print(f"      {sent * 100 // size:3d}%", end="\r", flush=True)
+                continue
+            raise RuntimeError(f"chunk failed ({st}): {bd[:400]}")
+    raise RuntimeError("upload ended without an id")
+
+
+def set_thumbnail(video_id: str, image: Path) -> None:
+    ctype = mimetypes.guess_type(image.name)[0] or "image/jpeg"
+    st, _, bd = _req(f"{UPLOAD}/thumbnails/set?videoId={video_id}",
+                     image.read_bytes(),
+                     {**auth_header(), "Content-Type": ctype}, raw=True)
+    if st not in (200, 201):
+        print(f"      thumbnail refused ({st}): {bd[:200]}")
+
+
+# ----------------------------------------------------------------- playlists
+
+def ensure_playlist(title: str, description: str, cache: dict) -> str:
+    if title in cache:
+        return cache[title]
+    existing = _req(f"{API}/playlists?part=snippet&mine=true&maxResults=50",
+                    headers=auth_header())
+    for item in existing.get("items", []):
+        if item["snippet"]["title"] == title:
+            cache[title] = item["id"]
+            return item["id"]
+    made = _req(f"{API}/playlists?part=snippet,status",
+                json.dumps({"snippet": {"title": title,
+                                        "description": description},
+                            "status": {"privacyStatus": "public"}}).encode(),
+                {**auth_header(), "Content-Type": "application/json"})
+    cache[title] = made["id"]
+    return made["id"]
+
+
+def add_to_playlist(playlist_id: str, video_id: str) -> None:
+    _req(f"{API}/playlistItems?part=snippet",
+         json.dumps({"snippet": {
+             "playlistId": playlist_id,
+             "resourceId": {"kind": "youtube#video", "videoId": video_id},
+         }}).encode(),
+         {**auth_header(), "Content-Type": "application/json"})
+
+
+# ----------------------------------------------------------------- main
+
+ALBUM_TITLES = {
+    "tech": ("Love and Technology", "Songs about falling for people through screens."),
+    "leaf": ("Leaf and Let Leaf", "Smoke, slowness and the long exhale."),
+    "69": ("69", "Relationships, in all their states of repair."),
+    "guards": ("Guards", "Power, noise and the people who hold the gate."),
+    "hindi": ("Hindi", "Hindi tracks from AIMTV."),
+    "devotional": ("Katha", "Mythology and devotion, retold."),
+    "tamil": ("Tamil", "Tamil tracks from AIMTV."),
+}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--schedule", action="store_true",
+                    help="set publishAt instead of leaving videos private")
+    ap.add_argument("--per-day", type=int, default=2)
+    ap.add_argument("--start-hour", type=int, default=18, help="IST hour")
+    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--playlists", action="store_true", default=True)
+    ap.add_argument("--auth-only", action="store_true")
+    a = ap.parse_args()
+
+    if a.auth_only:
+        access_token()
+        print("token ready")
+        return
+
+    meta_all = json.loads((HERE / "metadata.json").read_text())
+    albums = json.loads((HERE / "albums.json").read_text())
+    songs = json.loads((HERE / "songs.json").read_text())
+
+    # Videos are named by slug, metadata is keyed by song key. Derive the slug
+    # the same way the renderer does rather than trying to match on titles --
+    # the non-Latin ones have no usable ASCII title at all.
+    def slug_of(song):
+        at = "".join(c for c in song["t"]
+                     if c.isascii() and (c.isalnum() or c in "-_ "))
+        sl = at.strip().replace(" ", "-").lower().strip("-")
+        return sl if len(sl) >= 3 else song["k"]
+
+    song_by_slug = {slug_of(s): s for s in songs}
+    meta_by_key = {m["key"]: m for m in meta_all}
+    done = json.loads(STATE.read_text()) if STATE.is_file() else {}
+
+    files = sorted(VIDEOS.glob("*.mp4"))
+    if a.limit:
+        files = files[:a.limit]
+
+    # IST is UTC+5:30; publishAt must be RFC3339 in UTC.
+    ist = dt.timezone(dt.timedelta(hours=5, minutes=30))
+    slot = dt.datetime.now(ist).replace(hour=a.start_hour, minute=0,
+                                        second=0, microsecond=0)
+    if slot <= dt.datetime.now(ist):
+        slot += dt.timedelta(days=1)
+    placed = 0
+
+    cache: dict[str, str] = {}
+    for path in files:
+        slug = path.stem
+        if slug in done:
+            print(f"  skip   {slug}")
+            continue
+        song = song_by_slug.get(slug)
+        meta = meta_by_key.get(song["k"]) if song else None
+        if not meta:
+            print(f"  NO METADATA for {slug} -- skipped")
+            continue
+
+        publish_at = None
+        if a.schedule:
+            publish_at = slot.astimezone(dt.timezone.utc).strftime(
+                "%Y-%m-%dT%H:%M:%SZ")
+            placed += 1
+            if placed % a.per_day == 0:
+                slot += dt.timedelta(days=1)
+            else:
+                slot += dt.timedelta(hours=4)
+
+        print(f"  upload {slug}  ({path.stat().st_size / 1024**2:.0f} MB)"
+              + (f"  -> {publish_at}" if publish_at else "  -> private"))
+        try:
+            vid = upload_video(path, meta, publish_at)
+        except Exception as e:                       # keep the batch alive
+            print(f"      FAILED: {e}")
+            continue
+        done[slug] = vid
+        STATE.write_text(json.dumps(done, indent=1))
+
+        thumb = THUMBS / f"{slug}.jpg"
+        if thumb.is_file():
+            set_thumbnail(vid, thumb)
+
+        if a.playlists:
+            for key, titles in albums.items():
+                if song["t"] not in titles:
+                    continue
+                name, desc = ALBUM_TITLES.get(key, (key.title(), ""))
+                try:
+                    add_to_playlist(ensure_playlist(name, desc, cache), vid)
+                except Exception as e:
+                    print(f"      playlist {name} failed: {e}")
+
+    print(f"\n  uploaded {len(done)} total")
+    print("  review at https://studio.youtube.com -> Content")
+
+
+if __name__ == "__main__":
+    main()
