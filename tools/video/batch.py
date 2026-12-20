@@ -9,13 +9,15 @@ one of them idle through the filter graph.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-WORK = Path("/home/claude/work")
+HERE = Path(__file__).resolve().parent
+WORK = Path(os.environ.get("AIMTV_WORK", HERE))
 OUT = WORK / "videos"
 BUDGET = float(sys.argv[1]) if len(sys.argv) > 1 else 540.0
 

@@ -25,6 +25,7 @@ import argparse
 import colorsys
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -34,8 +35,10 @@ from PIL import Image, ImageEnhance, ImageFilter
 sys.path.insert(0, str(Path(__file__).parent))
 import autofit
 
-REPO = Path("/home/claude/aimtv")
-WORK = Path("/home/claude/work")
+HERE = Path(__file__).resolve().parent
+# tools/video/ -> repo root. Overridable for a checkout laid out differently.
+REPO = Path(os.environ.get("AIMTV_REPO", HERE.parent.parent))
+WORK = Path(os.environ.get("AIMTV_WORK", HERE))
 OUT = WORK / "videos"
 CACHE = WORK / "cache"
 
