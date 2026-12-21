@@ -289,11 +289,15 @@ def add_to_playlist(playlist_id: str, video_id: str) -> None:
 
 # ----------------------------------------------------------------- main
 
+# Playlists created under an earlier name. The album cover has always read
+# OLD GUARDS; the playlist was the thing that was wrong.
+RENAMES = {"Guards": "Old Guards"}
+
 ALBUM_TITLES = {
     "tech": ("Love and Technology", "Songs about falling for people through screens."),
     "leaf": ("Leaf and Let Leaf", "Smoke, slowness and the long exhale."),
     "69": ("69", "Relationships, in all their states of repair."),
-    "guards": ("Guards", "Power, noise and the people who hold the gate."),
+    "guards": ("Old Guards", "Power, noise and the people who hold the gate."),
     "hindi": ("Hindi", "Hindi tracks from AIMTV."),
     "devotional": ("Katha", "Mythology and devotion, retold."),
     "tamil": ("Tamil", "Tamil tracks from AIMTV."),
@@ -335,6 +339,18 @@ def main() -> None:
 
         mine = _req(f"{API}/playlists?part=snippet&mine=true&maxResults=50",
                     headers=auth_header()).get("items", [])
+        for item in mine:
+            old = item["snippet"]["title"]
+            if old in RENAMES:
+                _req(f"{API}/playlists?part=snippet",
+                     json.dumps({"id": item["id"], "snippet": {
+                         "title": RENAMES[old],
+                         "description": item["snippet"].get("description", ""),
+                     }}).encode(),
+                     {**auth_header(), "Content-Type": "application/json"},
+                     method="PUT")
+                item["snippet"]["title"] = RENAMES[old]
+                print(f"  renamed playlist {old!r} -> {RENAMES[old]!r}")
         by_name = {i["snippet"]["title"]: i["id"] for i in mine}
         missing = [n for n in want if n not in by_name]
         if missing:
