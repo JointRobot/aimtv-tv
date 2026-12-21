@@ -313,6 +313,8 @@ def main() -> None:
                     help="flip everything in uploaded.json to public")
     ap.add_argument("--retag", action="store_true",
                     help="rewrite tags and hashtags on uploaded videos")
+    ap.add_argument("--sections", action="store_true",
+                    help="lay the albums out as channel shelves, in order")
     ap.add_argument("--move", metavar="SLUG",
                     help="move this track within its playlist")
     ap.add_argument("--before", metavar="SLUG",
@@ -324,6 +326,42 @@ def main() -> None:
     if a.auth_only:
         access_token()
         print("token ready")
+        return
+
+    if a.sections:
+        # The order the albums should appear down the channel page.
+        order = ["tech", "69", "leaf", "guards", "tamil", "devotional", "hindi"]
+        want = [ALBUM_TITLES[k][0] for k in order]
+
+        mine = _req(f"{API}/playlists?part=snippet&mine=true&maxResults=50",
+                    headers=auth_header()).get("items", [])
+        by_name = {i["snippet"]["title"]: i["id"] for i in mine}
+        missing = [n for n in want if n not in by_name]
+        if missing:
+            raise SystemExit(f"no playlist named: {missing}")
+
+        ours = {by_name[n] for n in want}
+        existing = _req(f"{API}/channelSections?part=snippet,contentDetails"
+                        f"&mine=true", headers=auth_header()).get("items", [])
+        # Only clear shelves that point at our own album playlists; anything
+        # else on the channel page is the user's and stays untouched.
+        for sec in existing:
+            pls = set((sec.get("contentDetails") or {}).get("playlists", []))
+            if pls and pls <= ours:
+                _req(f"{API}/channelSections?id={sec['id']}", method="DELETE",
+                     headers=auth_header())
+                print(f"  cleared old shelf {sec['id']}")
+
+        for pos, name in enumerate(want):
+            _req(f"{API}/channelSections?part=snippet,contentDetails",
+                 json.dumps({
+                     "snippet": {"type": "singlePlaylist",
+                                 "title": name, "position": pos},
+                     "contentDetails": {"playlists": [by_name[name]]},
+                 }).encode(),
+                 {**auth_header(), "Content-Type": "application/json"})
+            print(f"  {pos}. {name}")
+        print("\n  channel page laid out; reload the channel to see it")
         return
 
     if a.move:
