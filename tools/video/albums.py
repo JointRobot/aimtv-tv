@@ -13,6 +13,7 @@ both Hindi and Devotional), which is how YouTube playlists work anyway.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -92,21 +93,35 @@ def is_latin(text: str) -> bool:
 
 
 def cover(key: str, spec: dict, count: int, dest: Path) -> None:
-    """Build one cover with FFmpeg: plate, heavy grade, big type, grain."""
+    """Build one cover with FFmpeg, in the album's own video style."""
+    import render_v2 as R
+    style = R.STYLES[R.ALBUM_STYLE.get(key, "SLAB")]
+    face = style["font"]
+
     plate = REPO / "site" / "plates" / f"{spec['plate']}.jpg"
     r, g, b = spec["accent"]
-    title_font = DISPLAY if is_latin(spec["title"]) else INDIC
-    sub_font = DISPLAY if is_latin(spec["sub"]) else INDIC
+    title_font = face if is_latin(spec["title"]) else INDIC
+    sub_font = face if is_latin(spec["sub"]) else INDIC
+    ink = "&H00%02X%02X%02X" % tuple(reversed(style["ink"]))
+    light = (style["compose"] == "flat"
+             and sum(int(style["ground"][2:][i:i+2], 16) for i in (0, 2, 4)) > 330)
+    sub_col = ink if light else "&H00%02X%02X%02X" % (b, g, r)
 
-    lines = spec["title"].split("\n")
-    big = int(SIZE * (0.20 if len(lines) > 1 else 0.30))
-    if key == "69":
-        big = int(SIZE * 0.44)
+    # Fit the title rather than guessing a size: "LOVE AND TECHNOLOGY" and
+    # "69" cannot share one number, and a hand-tuned constant per album is a
+    # thing that rots the moment an album is renamed.
+    import autofit
+    lines, big = autofit.fit(spec["title"].replace("\n", " "), title_font,
+                             SIZE * 0.86, SIZE * 0.42,
+                             int(SIZE * 0.44), max_lines=2)
+    # Border and shadow depend on the fitted size, so they are settled here.
+    t_bord = 0 if light else max(3, big // 30)
+    t_shad = 0 if light else max(4, big // 18)
 
     # Letter-spacing destroys Indic shaping (the marks detach and libass draws
     # dotted-circle placeholders), so it is applied only to Latin text.
     t_sp = int(big * 0.02) if is_latin(spec["title"]) else 0
-    s_sp = int(SIZE * 0.006) if is_latin(spec["sub"]) else 0
+    s_sp = int(SIZE * 0.003) if is_latin(spec["sub"]) else 0
 
     ass = WORK / f"_cov_{key}.ass"
     events = []
@@ -119,7 +134,7 @@ def cover(key: str, spec: dict, count: int, dest: Path) -> None:
         )
     events.append(
         f"Dialogue: 0,0:00:00.00,0:00:05.00,S,,0,0,0,,"
-        f"{{\\an5\\pos({SIZE//2},{y0 + len(lines)*int(big*1.02) + int(SIZE*0.055)})}}{spec['sub']}"
+        f"{{\\an5\\pos({SIZE//2},{min(y0 + len(lines)*int(big*1.02) + int(SIZE*0.055), int(SIZE*0.78))})}}{spec['sub']}"
     )
     # Station bar and track count.
     events.append(
@@ -128,7 +143,7 @@ def cover(key: str, spec: dict, count: int, dest: Path) -> None:
     )
     events.append(
         f"Dialogue: 0,0:00:00.00,0:00:05.00,M,,0,0,0,,"
-        f"{{\\an5\\pos({SIZE//2},{int(SIZE*0.89)})}}{count} TRACK{"S" if count != 1 else ""}"
+        f"{{\\an5\\pos({SIZE//2},{int(SIZE*0.91)})}}{count} TRACK{"S" if count != 1 else ""}"
     )
 
     ass.write_text(f"""[Script Info]
@@ -139,13 +154,23 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: T,{title_font},{big},&H00FFFFFF,&H00FFFFFF,&H40000000,&H90000000,0,0,0,0,100,100,{t_sp},0,1,{max(3,big//30)},{max(4,big//18)},5,60,60,0,1
-Style: S,{sub_font},{int(SIZE*0.032)},&H00{b:02X}{g:02X}{r:02X},&H00FFFFFF,&H50000000,&H80000000,0,0,0,0,100,100,{s_sp},0,1,2,3,5,60,60,0,1
-Style: M,{DISPLAY},{int(SIZE*0.022)},&H60FFFFFF,&H60FFFFFF,&H40000000,&H60000000,0,0,0,0,100,100,{int(SIZE*0.010)},0,1,2,2,5,60,60,0,1
+Style: T,{title_font},{big},{ink},{ink},&H40000000,&H90000000,0,0,0,0,100,100,{t_sp},0,1,{t_bord},{t_shad},5,60,60,0,1
+Style: S,{sub_font},{int(SIZE*0.040)},{sub_col},&H00FFFFFF,&H50000000,&H80000000,0,0,0,0,100,100,{s_sp},0,1,{0 if light else 2},{0 if light else 3},5,60,60,0,1
+Style: M,{face if is_latin('A') else DISPLAY},{int(SIZE*0.022)},&H60FFFFFF,&H60FFFFFF,&H40000000,&H60000000,0,0,0,0,100,100,{int(SIZE*0.010)},0,1,2,2,5,60,60,0,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """ + "\n".join(events) + "\n", encoding="utf-8")
+
+    if style["compose"] == "flat":
+        subprocess.run([
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            "-f", "lavfi", "-i", f"color=c={style['ground']}:s={SIZE}x{SIZE}",
+            "-vf", f"noise=alls={max(4, style.get('grain', 6))}:allf=t+u,"
+                   f"ass='{ass}'",
+            "-frames:v", "1", str(dest),
+        ], check=True, capture_output=True)
+        return
 
     vf = (
         f"scale={SIZE*2}:{SIZE*2}:force_original_aspect_ratio=increase,"

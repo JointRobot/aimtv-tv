@@ -45,6 +45,7 @@ TOKEN = SECRETS / "token.json"
 VIDEOS = HERE / "videos"
 THUMBS = HERE / "thumbs"
 STATE = HERE / "uploaded.json"
+COVERS = HERE / "albums"
 
 DEVICE_URL = "https://oauth2.googleapis.com/device/code"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -231,7 +232,8 @@ def set_thumbnail(video_id: str, image: Path) -> None:
 
 # ----------------------------------------------------------------- playlists
 
-def ensure_playlist(title: str, description: str, cache: dict) -> str:
+def ensure_playlist(title: str, description: str, cache: dict,
+                    cover: Path | None = None) -> str:
     if title in cache:
         return cache[title]
     existing = _req(f"{API}/playlists?part=snippet&mine=true&maxResults=50",
@@ -246,7 +248,31 @@ def ensure_playlist(title: str, description: str, cache: dict) -> str:
                             "status": {"privacyStatus": "public"}}).encode(),
                 {**auth_header(), "Content-Type": "application/json"})
     cache[title] = made["id"]
+    if cover and cover.is_file():
+        set_playlist_cover(made["id"], cover)
     return made["id"]
+
+
+def set_playlist_cover(playlist_id: str, image: Path) -> None:
+    """Attach the album cover as the playlist's hero image.
+
+    playlistImages wants a square under 2MB; the covers are 1400x1400. This is
+    a separate resource from video thumbnails and has its own insert method --
+    there is no way to set it through playlists.update.
+    """
+    meta = json.dumps({"snippet": {"playlistId": playlist_id,
+                                   "type": "hero"}}).encode()
+    boundary = "----aimtv" + str(int(time.time() * 1000))
+    body = (
+        f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"
+        .encode() + meta + f"\r\n--{boundary}\r\nContent-Type: image/jpeg\r\n\r\n"
+        .encode() + image.read_bytes() + f"\r\n--{boundary}--\r\n".encode())
+    st, _, bd = _req(
+        f"{UPLOAD}/playlistImages?uploadType=multipart&part=snippet", body,
+        {**auth_header(),
+         "Content-Type": f"multipart/related; boundary={boundary}"}, raw=True)
+    if st not in (200, 201):
+        print(f"      playlist cover refused ({st}): {bd[:200]}")
 
 
 def add_to_playlist(playlist_id: str, video_id: str) -> None:
@@ -358,7 +384,8 @@ def main() -> None:
                     continue
                 name, desc = ALBUM_TITLES.get(key, (key.title(), ""))
                 try:
-                    add_to_playlist(ensure_playlist(name, desc, cache), vid)
+                    add_to_playlist(ensure_playlist(name, desc, cache,
+                                                    COVERS / f"{key}.jpg"), vid)
                 except Exception as e:
                     print(f"      playlist {name} failed: {e}")
 
