@@ -313,6 +313,10 @@ def main() -> None:
                     help="flip everything in uploaded.json to public")
     ap.add_argument("--retag", action="store_true",
                     help="rewrite tags and hashtags on uploaded videos")
+    ap.add_argument("--move", metavar="SLUG",
+                    help="move this track within its playlist")
+    ap.add_argument("--before", metavar="SLUG",
+                    help="place the moved track immediately before this one")
     ap.add_argument("--private", metavar="SLUG",
                     help="take one video back to private (reversible)")
     a = ap.parse_args()
@@ -321,6 +325,52 @@ def main() -> None:
         access_token()
         print("token ready")
         return
+
+    if a.move:
+        if not a.before:
+            raise SystemExit("--move needs --before")
+        done = json.loads(STATE.read_text()) if STATE.is_file() else {}
+        mover, anchor = done.get(a.move), done.get(a.before)
+        if not mover or not anchor:
+            raise SystemExit("one of those slugs is not in uploaded.json")
+
+        lists = _req(f"{API}/playlists?part=snippet&mine=true&maxResults=50",
+                     headers=auth_header()).get("items", [])
+        for pl in lists:
+            items, page = [], None
+            while True:
+                url = (f"{API}/playlistItems?part=snippet&maxResults=50"
+                       f"&playlistId={pl['id']}")
+                if page:
+                    url += f"&pageToken={page}"
+                r = _req(url, headers=auth_header())
+                items += r.get("items", [])
+                page = r.get("nextPageToken")
+                if not page:
+                    break
+            by_video = {i["snippet"]["resourceId"].get("videoId"): i
+                        for i in items}
+            if mover not in by_video or anchor not in by_video:
+                continue
+
+            target = by_video[anchor]["snippet"]["position"]
+            item = by_video[mover]
+            # Moving down the list shifts the anchor up by one once the mover
+            # is lifted out, so the slot before it is one lower.
+            if item["snippet"]["position"] < target:
+                target -= 1
+            _req(f"{API}/playlistItems?part=snippet",
+                 json.dumps({"id": item["id"], "snippet": {
+                     "playlistId": pl["id"],
+                     "resourceId": {"kind": "youtube#video", "videoId": mover},
+                     "position": target,
+                 }}).encode(),
+                 {**auth_header(), "Content-Type": "application/json"},
+                 method="PUT")
+            print(f"  moved {a.move} to position {target} in "
+                  f"\"{pl['snippet']['title']}\" (before {a.before})")
+            return
+        raise SystemExit("no playlist holds both tracks")
 
     if a.private:
         done = json.loads(STATE.read_text()) if STATE.is_file() else {}
