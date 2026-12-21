@@ -55,6 +55,22 @@ def ass_time(seconds: float) -> str:
     return f"{h}:{m:02d}:{seconds % 60:05.2f}"
 
 
+# Hyphens the lyrics use to force a sung stress, which on screen at 300px
+# read as typos. Deliberately a short explicit list, NOT a rule: almost every
+# other hyphen in the catalogue is an ordinary compound -- "split-screen",
+# "hand-dyed", "might-have-beens" -- and stripping those would be vandalism.
+DISPLAY_FIXES = {
+    "ad-vertisement": "advertisement",
+    "con-verse": "converse",
+}
+
+
+def display_text(raw: str) -> str:
+    for wrong, right in DISPLAY_FIXES.items():
+        raw = raw.replace(wrong, right).replace(wrong.title(), right.title())
+    return raw
+
+
 def ass_escape(text: str) -> str:
     return text.replace("\\", "\\\\").replace("{", "(").replace("}", ")").strip()
 
@@ -267,7 +283,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         # line it reads as a strobe.
         hook = (h32(key, i) % 7 == 0)
 
-        body_txt = ass_escape(raw)
+        body_txt = ass_escape(display_text(raw))
         lines, size = autofit.fit(
             body_txt, font,
             W * st["box"][0] * wfrac, H * st["box"][1],
