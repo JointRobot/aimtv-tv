@@ -51,10 +51,13 @@ DEVICE_URL = "https://oauth2.googleapis.com/device/code"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 API = "https://www.googleapis.com/youtube/v3"
 UPLOAD = "https://www.googleapis.com/upload/youtube/v3"
+# The device flow refuses youtube.force-ssl ("Invalid device flow scope"),
+# even though the YouTube docs list it among the Data API scopes. These two
+# are enough: youtube.upload covers videos.insert and thumbnails.set, and
+# youtube covers playlists, playlistItems and playlistImages.
 SCOPES = " ".join([
     "https://www.googleapis.com/auth/youtube.upload",
     "https://www.googleapis.com/auth/youtube",
-    "https://www.googleapis.com/auth/youtube.force-ssl",
 ])
 CHUNK = 8 * 1024 * 1024
 CTX = ssl.create_default_context()
