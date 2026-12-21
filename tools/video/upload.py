@@ -309,11 +309,40 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--playlists", action="store_true", default=True)
     ap.add_argument("--auth-only", action="store_true")
+    ap.add_argument("--publish", action="store_true",
+                    help="flip everything in uploaded.json to public")
     a = ap.parse_args()
 
     if a.auth_only:
         access_token()
         print("token ready")
+        return
+
+    if a.publish:
+        if not STATE.is_file():
+            raise SystemExit("nothing uploaded yet")
+        done = json.loads(STATE.read_text())
+        ok = fail = 0
+        for slug, vid in sorted(done.items()):
+            # videos.update replaces the whole part it is given, so every
+            # field set at insert has to be restated or it reverts to default.
+            body = {"id": vid, "status": {
+                "privacyStatus": "public",
+                "selfDeclaredMadeForKids": False,
+                "license": "youtube",
+                "embeddable": True,
+                "publicStatsViewable": True,
+            }}
+            try:
+                _req(f"{API}/videos?part=status", json.dumps(body).encode(),
+                     {**auth_header(), "Content-Type": "application/json"},
+                     method="PUT")
+                ok += 1
+                print(f"  public  {slug:34} https://youtu.be/{vid}")
+            except Exception as e:
+                fail += 1
+                print(f"  FAILED  {slug:34} {e}")
+        print(f"\n  {ok} public, {fail} failed")
         return
 
     meta_all = json.loads((HERE / "metadata.json").read_text())
