@@ -311,11 +311,80 @@ def main() -> None:
     ap.add_argument("--auth-only", action="store_true")
     ap.add_argument("--publish", action="store_true",
                     help="flip everything in uploaded.json to public")
+    ap.add_argument("--retag", action="store_true",
+                    help="rewrite tags and hashtags on uploaded videos")
     a = ap.parse_args()
 
     if a.auth_only:
         access_token()
         print("token ready")
+        return
+
+    if a.retag:
+        if not STATE.is_file():
+            raise SystemExit("nothing uploaded yet")
+        done = json.loads(STATE.read_text())
+        meta_all = json.loads((HERE / "metadata.json").read_text())
+        albums = json.loads((HERE / "albums.json").read_text())
+        songs = json.loads((HERE / "songs.json").read_text())
+
+        def slug_of(song):
+            at = "".join(c for c in song["t"]
+                         if c.isascii() and (c.isalnum() or c in "-_ "))
+            sl = at.strip().replace(" ", "-").lower().strip("-")
+            return sl if len(sl) >= 3 else song["k"]
+
+        song_by_slug = {slug_of(x): x for x in songs}
+        meta_by_key = {m["key"]: m for m in meta_all}
+        ok = fail = 0
+        for slug, vid in sorted(done.items()):
+            song = song_by_slug.get(slug)
+            meta = meta_by_key.get(song["k"]) if song else None
+            if not meta:
+                continue
+            album_keys = [k for k, v in albums.items() if song["t"] in v]
+            album_names = [ALBUM_TITLES.get(k, (k, ""))[0] for k in album_keys]
+
+            # Tags earn their place mainly by catching misspellings -- that is
+            # YouTube's own stated use for them -- so these are spelling
+            # variants of the names people will get wrong, plus the album so
+            # the seven playlists reinforce each other.
+            tags = list(meta.get("tags", []))
+            tags += ["ai mtv", "aim tv", "aimtv asia", "bombay 2041"]
+            tags += [n.lower() for n in album_names]
+            seen, clean = set(), []
+            for t in tags:
+                t = t.strip()
+                if t and t.lower() not in seen and len(t) <= 60:
+                    seen.add(t.lower())
+                    clean.append(t)
+                if len(",".join(clean)) > 470:
+                    clean.pop()
+                    break
+
+            tagline = "".join(w.capitalize() for w in
+                              (album_names[0] if album_names else "AIMTV").split())
+            hashtags = f"#AIMTV #LyricVideo #{tagline}"
+            desc = meta["description"]
+            if "#AIMTV" not in desc:
+                desc = f"{desc}\n\n{hashtags}"[:4900]
+
+            body = {"id": vid, "snippet": {
+                "title": meta["title"],
+                "description": desc,
+                "tags": clean,
+                "categoryId": "10",
+            }}
+            try:
+                _req(f"{API}/videos?part=snippet", json.dumps(body).encode(),
+                     {**auth_header(), "Content-Type": "application/json"},
+                     method="PUT")
+                ok += 1
+                print(f"  retag   {slug:34} {len(clean)} tags")
+            except Exception as e:
+                fail += 1
+                print(f"  FAILED  {slug:34} {e}")
+        print(f"\n  {ok} retagged, {fail} failed")
         return
 
     if a.publish:
