@@ -340,6 +340,13 @@ def main() -> None:
         return
 
     if a.retag:
+        # hook_titles.json, when present, overrides the generated title: the
+        # hook is what people actually remember and search for, and half the
+        # catalogue hides it behind a title that never says it.
+        hook_titles = {}
+        hp = HERE / "hook_titles.json"
+        if hp.is_file():
+            hook_titles = json.loads(hp.read_text())
         if not STATE.is_file():
             raise SystemExit("nothing uploaded yet")
         done = json.loads(STATE.read_text())
@@ -389,7 +396,7 @@ def main() -> None:
                 desc = f"{desc}\n\n{hashtags}"[:4900]
 
             body = {"id": vid, "snippet": {
-                "title": meta["title"],
+                "title": hook_titles.get(song["k"], meta["title"]),
                 "description": desc,
                 "tags": clean,
                 "categoryId": "10",
@@ -399,7 +406,8 @@ def main() -> None:
                      {**auth_header(), "Content-Type": "application/json"},
                      method="PUT")
                 ok += 1
-                print(f"  retag   {slug:34} {len(clean)} tags")
+                print(f"  retag   {slug:28} {len(clean)} tags  "
+                      f"{hook_titles.get(song['k'], meta['title'])[:52]}")
             except Exception as e:
                 fail += 1
                 print(f"  FAILED  {slug:34} {e}")
