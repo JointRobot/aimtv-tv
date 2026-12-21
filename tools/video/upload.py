@@ -313,11 +313,30 @@ def main() -> None:
                     help="flip everything in uploaded.json to public")
     ap.add_argument("--retag", action="store_true",
                     help="rewrite tags and hashtags on uploaded videos")
+    ap.add_argument("--private", metavar="SLUG",
+                    help="take one video back to private (reversible)")
     a = ap.parse_args()
 
     if a.auth_only:
         access_token()
         print("token ready")
+        return
+
+    if a.private:
+        done = json.loads(STATE.read_text()) if STATE.is_file() else {}
+        vid = done.get(a.private)
+        if not vid:
+            raise SystemExit(f"{a.private} is not in uploaded.json")
+        _req(f"{API}/videos?part=status",
+             json.dumps({"id": vid, "status": {
+                 "privacyStatus": "private",
+                 "selfDeclaredMadeForKids": False,
+                 "license": "youtube",
+             }}).encode(),
+             {**auth_header(), "Content-Type": "application/json"},
+             method="PUT")
+        print(f"  {a.private} is now private  (https://youtu.be/{vid})")
+        print("  still in your Studio; nothing deleted")
         return
 
     if a.retag:
