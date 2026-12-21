@@ -710,6 +710,12 @@ body.bc .subs .l1{font-size:23px}body.bc .subs .l2 span{font-size:18px}body.bc .
 @supports (animation-timeline:view()){.chart .nm .bar{overflow:clip}.chart .nm .bar i{transform-origin:0 50%;animation:barin linear both;animation-timeline:view();animation-range:entry 0% cover 28%}}
 @keyframes barin{from{transform:scaleX(0)}}
 @media (prefers-reduced-motion:reduce){.cbneedle,.cbant,.fdscan,.chart .nm .bar i{animation:none}}
+/* weekly polish 21 Dec: ticker text fades out at both edges instead of being cut by the label, Hema's press badge swings on its lanyard */
+.ticker .lbl::after{content:"";position:absolute;left:100%;top:0;bottom:0;width:36px;background:linear-gradient(90deg,#0e0a07,transparent)}
+.ticker::after{content:"";position:absolute;right:0;top:0;bottom:0;width:36px;z-index:2;background:linear-gradient(270deg,#0e0a07,transparent);pointer-events:none}
+.bdg{transform-box:fill-box;transform-origin:50% 0;animation:bdg 3.8s ease-in-out infinite}
+@keyframes bdg{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@media (prefers-reduced-motion:reduce){.bdg{animation:none}}
 </style>
 
 <div class="wrap">
@@ -1079,7 +1085,7 @@ function helmet(){const id="fd"+(++_fid);return `<svg viewBox="0 0 200 240" xmln
 const P={
   hema:()=>face({skin:SK.hema,style:"undercut",hair:"#6b3fa8",hl:46,eye:"#2b1a12",outfit:"#2e3326",lip:"#7a2f3c",acc:["hoops"],browUp:1,
     collar:`<path d="M58 182L100 216L84 176Z M142 182L100 216L116 176Z" fill="#414a32" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M100 216V240" stroke="#12150d" stroke-width="2.6"/><rect x="38" y="208" width="28" height="22" rx="3" fill="none" stroke="rgba(0,0,0,.4)" stroke-width="2"/><path d="M80 176L96 224M120 176L104 224" stroke="#e8c830" stroke-width="3.6" stroke-linecap="round"/>`,
-    post:`<rect x="88" y="222" width="24" height="16" rx="2" fill="#f1eadc" stroke="${INK}" stroke-width="1.6"/><text x="100" y="233" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="7" fill="#1a110c">PRESS</text>`,label:"Hema"}),
+    post:`<g class="bdg"><rect x="88" y="222" width="24" height="16" rx="2" fill="#f1eadc" stroke="${INK}" stroke-width="1.6"/><text x="100" y="233" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="7" fill="#1a110c">PRESS</text></g>`,label:"Hema"}),
   jc:()=>face({skin:SK.jc,style:"quiff",hair:"#17110f",hl:40,outfit:"#b3302a",acc:["beard","stubble"],browUp:1,bt:3.8,lash:false,blush:.1,
     pre:`<path d="M44 180C50 160 76 168 100 172C124 168 150 160 156 180L158 212L42 212Z" fill="#8f2420" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>`,
     collar:`<path d="M84 178L90 212M116 178L110 212" stroke="#f1eadc" stroke-width="3.4" stroke-linecap="round"/><circle cx="90" cy="214" r="3" fill="#f1eadc" stroke="${INK}" stroke-width="1"/><circle cx="110" cy="214" r="3" fill="#f1eadc" stroke="${INK}" stroke-width="1"/><path d="M48 234Q100 212 152 234" stroke="rgba(0,0,0,.32)" stroke-width="2.4" fill="none"/>`,
