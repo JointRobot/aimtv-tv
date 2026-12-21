@@ -77,6 +77,15 @@ def h32(*parts) -> int:
     return int(hashlib.sha1("|".join(map(str, parts)).encode()).hexdigest()[:8], 16)
 
 
+def slug_of(song: dict) -> str:
+    """File-safe name for a song. Falls back to the key when the title has no
+    usable ASCII at all, which is the case for the Tamil and Hindi titles."""
+    at = "".join(c for c in song["t"]
+                 if c.isascii() and (c.isalnum() or c in "-_ "))
+    sl = at.strip().replace(" ", "-").lower().strip("-")
+    return sl if len(sl) >= 3 else song["k"]
+
+
 def is_latin(text: str) -> bool:
     return not any(ord(c) > 0x24F and c not in "\u2018\u2019\u201c\u201d\u2013\u2014\u2026"
                    for c in text)
@@ -347,9 +356,7 @@ def render(song: dict, style_name: str, W: int, H: int, preset: str,
            crf: int, seconds: float | None = None) -> Path:
     OUT.mkdir(parents=True, exist_ok=True)
     st = STYLES[style_name]
-    at = "".join(c for c in song["t"] if c.isascii() and (c.isalnum() or c in "-_ "))
-    slug = at.strip().replace(" ", "-").lower().strip("-")
-    dest = OUT / f"{slug if len(slug) >= 3 else song['k']}.mp4"
+    dest = OUT / f"{slug_of(song)}.mp4"
 
     audio = REPO / "site" / "music" / f"{song['k']}.mp3"
     if not audio.is_file():

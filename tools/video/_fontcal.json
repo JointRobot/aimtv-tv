@@ -5,6 +5,10 @@
  "Archivo Black::line": 1.0,
  "Caveat": 0.7715,
  "Caveat::line": 1.0,
+ "FreeSerif": 0.8326,
+ "FreeSerif::line": 1.0,
  "Liberation Sans Narrow": 0.8755,
- "Liberation Sans Narrow::line": 1.0
+ "Liberation Sans Narrow::line": 1.0,
+ "Montserrat": 0.6429,
+ "Montserrat::line": 1.0
 }
