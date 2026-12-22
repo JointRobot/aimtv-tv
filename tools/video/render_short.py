@@ -127,17 +127,24 @@ def render(song: dict, preset: str, crf: int) -> Path:
     r_, g_, b_ = R.hue_rgb(song["hue"], sat=0.62, val=1.0)
 
     chains = [
-        f"color=c=0x0B0B0D:s={W}x{H}:r=30[bg]",
-        f"[0:a]avectorscope=s={W}x{W}:rate=30:zoom=2.8:draw=line:scale=cbrt:"
-        f"rc={r_}:gc={g_}:bc={b_}:rf=9:gf=9:bf=9,"
-        f"eq=saturation=1.5:contrast=1.1,format=rgba,"
-        f"colorchannelmixer=aa=0.85[vs]",
-        f"[0:a]avectorscope=s={W}x{W}:rate=30:zoom=2.8:draw=line:scale=cbrt:"
-        f"rc={r_}:gc={g_}:bc={b_}:rf=3:gf=3:bf=3,"
-        f"gblur=sigma=30,format=rgba,colorchannelmixer=aa=0.55[gl]",
-        # Square scope centred in the tall frame, so type sits above and below.
-        f"[bg][gl]overlay=0:{(H-W)//2}[b1]",
-        f"[b1][vs]overlay=0:{(H-W)//2},vignette=PI/4.5[b2]",
+        # d= is mandatory: a color source without it never ends, and because it
+        # is the overlay base the whole graph never ends either. The -t on the
+        # audio input does not bound a filter-graph source.
+        f"color=c=0x0B0B0D:s={W}x{H}:r=30:d={dur:.2f}[bg]",
+        # Full-frame, not a centred square: a square scope leaves hard visible
+        # edges against the background. Stretching the Lissajous vertically
+        # fills the tall frame and the distortion reads as intentional.
+        # Trails fade much faster here than in the 720p landscape version --
+        # the same sample density in a narrower frame blows out to white.
+        f"[0:a]avectorscope=s={W}x{H}:rate=30:zoom=2.4:draw=line:scale=cbrt:"
+        f"rc={r_}:gc={g_}:bc={b_}:rf=22:gf=22:bf=22,"
+        f"eq=saturation=1.6:contrast=1.1,format=rgba,"
+        f"colorchannelmixer=aa=0.60[vs]",
+        f"[0:a]avectorscope=s={W}x{H}:rate=30:zoom=2.4:draw=line:scale=cbrt:"
+        f"rc={r_}:gc={g_}:bc={b_}:rf=10:gf=10:bf=10,"
+        f"gblur=sigma=34,format=rgba,colorchannelmixer=aa=0.32[gl]",
+        f"[bg][gl]overlay=0:0[b1]",
+        f"[b1][vs]overlay=0:0,vignette=PI/4[b2]",
         f"[b2]ass='{ass_path}',format=yuv420p,"
         f"fade=t=in:st=0:d=0.5,fade=t=out:st={max(0,dur-0.8):.2f}:d=0.8[v]",
     ]
@@ -149,6 +156,8 @@ def render(song: dict, preset: str, crf: int) -> Path:
             "-maxrate", "7M", "-bufsize", "14M",
             "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
             "-movflags", "+faststart",
+            # Belt and braces: bound the OUTPUT too, so no filter can run away.
+            "-t", f"{dur:.2f}",
             "-metadata", f"title={song['t']}", str(dest)]
     print(f"  short  {song['t'][:28]:30} {start:5.0f}s +{dur:4.0f}s  "
           f"{n:2} cues  hook: {hook[:30]}", flush=True)
