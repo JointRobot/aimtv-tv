@@ -314,6 +314,8 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--playlists", action="store_true", default=True)
     ap.add_argument("--auth-only", action="store_true")
+    ap.add_argument("--list", action="store_true",
+                    help="read-only: playlists and privacy")
     ap.add_argument("--publish", action="store_true",
                     help="flip everything in uploaded.json to public")
     ap.add_argument("--retag", action="store_true",
@@ -333,9 +335,33 @@ def main() -> None:
         print("token ready")
         return
 
+    if a.list:
+        pls = _req(f"{API}/playlists?part=snippet,contentDetails"
+                   f"&mine=true&maxResults=50",
+                   headers=auth_header()).get("items", [])
+        print(f"  {len(pls)} playlists")
+        for it in sorted(pls, key=lambda x: x["snippet"]["title"]):
+            n = it["contentDetails"]["itemCount"]
+            print(f"    {it['snippet']['title']:24} {n:3} videos  {it['id']}")
+        done = json.loads(STATE.read_text()) if STATE.is_file() else {}
+        ids = list(done.values())
+        pub = {}
+        for i in range(0, len(ids), 50):
+            chunk = ",".join(ids[i:i + 50])
+            for v in _req(f"{API}/videos?part=status&id={chunk}",
+                          headers=auth_header()).get("items", []):
+                pub[v["id"]] = v["status"]["privacyStatus"]
+        from collections import Counter
+        print("  video privacy:", dict(Counter(pub.values())))
+        priv = [s for s, v in sorted(done.items()) if pub.get(v) == "private"]
+        if priv:
+            print("  private:", ", ".join(priv))
+        return
+
     if a.sections:
         # The order the albums should appear down the channel page.
-        order = ["tech", "69", "leaf", "guards", "tamil", "devotional", "hindi"]
+        order = ["tech", "69", "leaf", "guards", "regional", "devotional",
+                 "hindi", "score"]
         want = [ALBUM_TITLES[k][0] for k in order]
 
         mine = _req(f"{API}/playlists?part=snippet&mine=true&maxResults=50",
