@@ -583,8 +583,16 @@ def main() -> None:
             continue
         # Score renders are written as static-<slug>.mp4, so fall back to the
         # bare slug. The state file still keys on the full filename.
+        # Match on a separator-free key too: the renderer and this script
+        # derive slugs differently, so "Al-luminati HQ" lands as
+        # al-luminati-hq here but alluminati-hq on disk.
+        def _flat(s: str) -> str:
+            return "".join(c for c in s.lower() if c.isalnum())
+
+        song_by_flat = {_flat(k): v for k, v in song_by_slug.items()}
         song = (song_by_slug.get(slug)
-                or song_by_slug.get(slug.removeprefix("static-")))
+                or song_by_slug.get(slug.removeprefix("static-"))
+                or song_by_flat.get(_flat(slug.removeprefix("static-"))))
         meta = meta_by_key.get(song["k"]) if song else None
         if not meta:
             print(f"  NO METADATA for {slug} -- skipped")
