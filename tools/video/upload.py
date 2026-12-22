@@ -581,7 +581,10 @@ def main() -> None:
         if slug in done:
             print(f"  skip   {slug}")
             continue
-        song = song_by_slug.get(slug)
+        # Score renders are written as static-<slug>.mp4, so fall back to the
+        # bare slug. The state file still keys on the full filename.
+        song = (song_by_slug.get(slug)
+                or song_by_slug.get(slug.removeprefix("static-")))
         meta = meta_by_key.get(song["k"]) if song else None
         if not meta:
             print(f"  NO METADATA for {slug} -- skipped")
