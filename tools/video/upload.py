@@ -291,7 +291,7 @@ def add_to_playlist(playlist_id: str, video_id: str) -> None:
 
 # Playlists created under an earlier name. The album cover has always read
 # OLD GUARDS; the playlist was the thing that was wrong.
-RENAMES = {"Guards": "Old Guards"}
+RENAMES = {"Guards": "Old Guards", "Tamil": "Regional"}
 
 ALBUM_TITLES = {
     "tech": ("Love and Technology", "Songs about falling for people through screens."),
@@ -300,7 +300,8 @@ ALBUM_TITLES = {
     "guards": ("Old Guards", "Power, noise and the people who hold the gate."),
     "hindi": ("Hindi", "Hindi tracks from AIMTV."),
     "devotional": ("Katha", "Mythology and devotion, retold."),
-    "tamil": ("Tamil", "Tamil tracks from AIMTV."),
+    "regional": ("Regional", "Tamil, Kannada and Malayalam tracks from AIMTV."),
+    "score": ("Score", "Lyric-free instrumentals \u2014 the Joint Robot score."),
 }
 
 
