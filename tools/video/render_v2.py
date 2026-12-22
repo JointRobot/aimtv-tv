@@ -139,7 +139,10 @@ STYLES = {
 
 ALBUM_STYLE = {
     "guards": "SLAB", "devotional": "CUTOUT", "hindi": "CUTOUT",
-    "tech": "TAPE", "69": "INK", "leaf": "HAZE", "tamil": "POP",
+    "tech": "TAPE", "69": "INK", "leaf": "HAZE", "regional": "POP",
+    # Score is lyric-free, so its art only ever carries a title: SLAB is the
+    # plainest treatment and does not fight the vectorscope stills.
+    "score": "SLAB",
 }
 
 # (anchor, x-fraction, y-fraction, width-fraction, size multiplier)

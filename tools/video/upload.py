@@ -235,6 +235,23 @@ def set_thumbnail(video_id: str, image: Path) -> None:
 
 # ----------------------------------------------------------------- playlists
 
+def _flatkey(s: str) -> str:
+    """Separator-free key. render_static.py and this script disagree about
+    where hyphens go ("Al-luminati HQ" -> al-luminati-hq vs alluminati-hq),
+    so names are compared on alphanumerics alone."""
+    return "".join(c for c in s.lower() if c.isalnum())
+
+
+def find_song(slug: str, by_slug: dict) -> dict | None:
+    """Resolve a video filename to its song, Score renders included.
+
+    Score visualizers are written as static-<slug>.mp4, so the bare slug and
+    the flattened form are both tried before giving up."""
+    bare = slug.removeprefix("static-")
+    return (by_slug.get(slug) or by_slug.get(bare)
+            or {_flatkey(k): v for k, v in by_slug.items()}.get(_flatkey(bare)))
+
+
 def ensure_playlist(title: str, description: str, cache: dict,
                     cover: Path | None = None) -> str:
     if title in cache:
@@ -314,6 +331,9 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--playlists", action="store_true", default=True)
     ap.add_argument("--auth-only", action="store_true")
+    ap.add_argument("--artwork", action="store_true",
+                    help="set thumbnails and playlist covers "
+                         "on videos already uploaded")
     ap.add_argument("--list", action="store_true",
                     help="read-only: playlists and privacy")
     ap.add_argument("--publish", action="store_true",
@@ -333,6 +353,50 @@ def main() -> None:
     if a.auth_only:
         access_token()
         print("token ready")
+        return
+
+    if a.artwork:
+        if not STATE.is_file():
+            raise SystemExit("nothing uploaded yet")
+        done = json.loads(STATE.read_text())
+        songs = json.loads((HERE / "songs.json").read_text())
+        albums = json.loads((HERE / "albums.json").read_text())
+
+        def slug_of(song):
+            at = "".join(c for c in song["t"]
+                         if c.isascii() and (c.isalnum() or c in "-_ "))
+            sl = at.strip().replace(" ", "-").lower().strip("-")
+            return sl if len(sl) >= 3 else song["k"]
+
+        by_slug = {slug_of(x): x for x in songs}
+        set_n = miss = 0
+        for slug, vid in sorted(done.items()):
+            song = find_song(slug, by_slug)
+            if not song:
+                continue
+            thumb = THUMBS / f"{slug}.jpg"
+            if not thumb.is_file():
+                thumb = THUMBS / f"{slug_of(song)}.jpg"
+            if not thumb.is_file():
+                print(f"  no thumbnail for {slug}")
+                miss += 1
+                continue
+            set_thumbnail(vid, thumb)
+            print(f"  thumb  {slug}")
+            set_n += 1
+
+        pls = _req(f"{API}/playlists?part=snippet&mine=true&maxResults=50",
+                   headers=auth_header()).get("items", [])
+        by_name = {i["snippet"]["title"]: i["id"] for i in pls}
+        covers = 0
+        for key in albums:
+            name = ALBUM_TITLES.get(key, (key.title(), ""))[0]
+            cov = COVERS / f"{key}.jpg"
+            if name in by_name and cov.is_file():
+                set_playlist_cover(by_name[name], cov)
+                print(f"  cover  {name}")
+                covers += 1
+        print(f"\n  {set_n} thumbnails, {covers} covers, {miss} missing")
         return
 
     if a.list:
@@ -495,7 +559,7 @@ def main() -> None:
         meta_by_key = {m["key"]: m for m in meta_all}
         ok = fail = 0
         for slug, vid in sorted(done.items()):
-            song = song_by_slug.get(slug)
+            song = find_song(slug, song_by_slug)
             meta = meta_by_key.get(song["k"]) if song else None
             if not meta:
                 continue
@@ -607,18 +671,7 @@ def main() -> None:
         if slug in done:
             print(f"  skip   {slug}")
             continue
-        # Score renders are written as static-<slug>.mp4, so fall back to the
-        # bare slug. The state file still keys on the full filename.
-        # Match on a separator-free key too: the renderer and this script
-        # derive slugs differently, so "Al-luminati HQ" lands as
-        # al-luminati-hq here but alluminati-hq on disk.
-        def _flat(s: str) -> str:
-            return "".join(c for c in s.lower() if c.isalnum())
-
-        song_by_flat = {_flat(k): v for k, v in song_by_slug.items()}
-        song = (song_by_slug.get(slug)
-                or song_by_slug.get(slug.removeprefix("static-"))
-                or song_by_flat.get(_flat(slug.removeprefix("static-"))))
+        song = find_song(slug, song_by_slug)
         meta = meta_by_key.get(song["k"]) if song else None
         if not meta:
             print(f"  NO METADATA for {slug} -- skipped")
@@ -645,6 +698,8 @@ def main() -> None:
         STATE.write_text(json.dumps(done, indent=1))
 
         thumb = THUMBS / f"{slug}.jpg"
+        if not thumb.is_file():
+            thumb = THUMBS / f"{slug_of(song)}.jpg"
         if thumb.is_file():
             set_thumbnail(vid, thumb)
 

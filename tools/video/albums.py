@@ -78,8 +78,10 @@ ALBUMS = {
                   plate="market", hue=45, accent=(255, 200, 70)),
     "devotional": dict(title="KATHA", sub="devotional and mythological",
                        plate="skyline", hue=15, accent=(255, 120, 60)),
-    "tamil": dict(title="TAMIL", sub="சென்னை முதல் பம்பாய் வரை",
-                  plate="street_crossing", hue=280, accent=(200, 130, 255)),
+    "regional": dict(title="REGIONAL", sub="சென்னை முதல் பம்பாய் வரை",
+                     plate="street_crossing", hue=280, accent=(200, 130, 255)),
+    "score": dict(title="SCORE", sub="no words, just the machine",
+                  plate="skyline", hue=150, accent=(120, 255, 190)),
 }
 
 SIZE = 1400
