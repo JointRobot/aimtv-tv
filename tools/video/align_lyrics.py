@@ -31,12 +31,13 @@ def lyric_lines(text: str) -> list[str]:
     return out
 
 
-def transcribe(audio: Path, model_size: str, threads: int):
+def transcribe(audio: Path, model_size: str, threads: int,
+               lang: str | None = None):
     from faster_whisper import WhisperModel
     m = WhisperModel(model_size, device="cpu", compute_type="int8",
                      cpu_threads=threads)
     segs, info = m.transcribe(str(audio), word_timestamps=True,
-                              vad_filter=True, beam_size=5)
+                              vad_filter=True, beam_size=5, language=lang)
     words = []
     for s in segs:
         for w in (s.words or []):
@@ -99,14 +100,32 @@ def main() -> None:
     ap.add_argument("--model", default="small")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--out", default="-")
+    ap.add_argument("--lang", default=None,
+                    help="force the transcription language")
     a = ap.parse_args()
 
     lines = lyric_lines(Path(a.lyrics).read_text(encoding="utf-8"))
-    words, lang = transcribe(Path(a.audio), a.model, a.threads)
-    rows = fill_gaps(align(lines, words), words[-1][2] if words else 0.0)
-    matched = sum(1 for r in rows if r[0] is not None)
+    words, lang = transcribe(Path(a.audio), a.model, a.threads, a.lang)
+    placed = align(lines, words)
+    hit = sum(1 for r in placed if r[0] is not None)
+
+    # Lyrics written in Roman script for a non-English language (Hindi
+    # transliterated, say) never match a Devanagari transcript. Forcing
+    # English makes Whisper spell it out phonetically, which does match.
+    if hit / max(1, len(lines)) < 0.35 and not a.lang and lang != "en":
+        print(f"  {Path(a.audio).name}: {hit}/{len(lines)} as '{lang}', "
+              f"retrying forced to en", file=sys.stderr)
+        words, lang = transcribe(Path(a.audio), a.model, a.threads, "en")
+        placed = align(lines, words)
+        hit = sum(1 for r in placed if r[0] is not None)
+
+    rows = fill_gaps(placed, words[-1][2] if words else 0.0)
+    matched = hit
     print(f"  {Path(a.audio).name}: {lang}, {len(words)} words, "
           f"{matched}/{len(lines)} lines placed", file=sys.stderr)
+    # A run that places almost nothing is a failure, not a success.
+    if matched / max(1, len(lines)) < 0.35:
+        raise SystemExit(f"only {matched}/{len(lines)} lines placed")
     js = json.dumps(rows, ensure_ascii=False)
     if a.out == "-":
         print(js)
