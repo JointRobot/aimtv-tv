@@ -117,9 +117,9 @@ def render(song: dict, preset: str = "veryfast", crf: int = 23) -> Path:
     # The scope is turned into a mask, tinted, and laid only where the
     # artwork is already dark -- see the module docstring.
     vf = ";".join([
-        f"[0:v]scale={int(W*1.1)}:{int(H*1.1)},setsar=1,"
-        f"zoompan=z='min(zoom+0.00008,1.08)':d={int(dur*30)}:s={W}x{H}:fps=30,"
-        f"format=rgb24,split=2[img][mref]",
+        # zoompan costs minutes per render for a drift nobody notices --
+        # the audio already moves light through the frame. Scale once.
+        f"[0:v]scale={W}:{H},setsar=1,format=rgb24,split=2[img][mref]",
         "[mref]format=gray,negate,eq=contrast=1.6,gblur=sigma=3[dark]",
         f"[1:a]avectorscope=s={W}x{H}:rate=30:zoom=2.0:draw=line:scale=cbrt:"
         f"rc=120:gc=108:bc=34:rf=55:gf=55:bf=55,format=gray,gblur=sigma=1.0[scg]",
