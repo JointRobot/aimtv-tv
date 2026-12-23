@@ -45,7 +45,15 @@ TOKEN = SECRETS / "token.json"
 VIDEOS = HERE / "videos"
 THUMBS = HERE / "thumbs"
 STATE = HERE / "uploaded.json"
+SHORTS = HERE / "shorts"
+SHORT_STATE = HERE / "uploaded_shorts.json"
 COVERS = HERE / "albums"
+
+# Slugs that must never be made public by a bulk operation. --publish walks
+# everything in uploaded.json, so without this list one careless run undoes a
+# deliberate decision to keep a track back. Checked by --publish and --shorts
+# alike: a Short is a trailer, and a trailer for a private video is a dead end.
+NEVER_PUBLIC = {"better-way"}
 
 DEVICE_URL = "https://oauth2.googleapis.com/device/code"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -336,6 +344,8 @@ def main() -> None:
                          "on videos already uploaded")
     ap.add_argument("--list", action="store_true",
                     help="read-only: playlists and privacy")
+    ap.add_argument("--shorts", action="store_true",
+                    help="upload shorts/*.mp4, each linked to its full video")
     ap.add_argument("--publish", action="store_true",
                     help="flip everything in uploaded.json to public")
     ap.add_argument("--retag", action="store_true",
@@ -609,12 +619,98 @@ def main() -> None:
         print(f"\n  {ok} retagged, {fail} failed")
         return
 
+    if a.shorts:
+        # A Short is a trailer, not a release: its whole job is to send people
+        # to the full video, so one that cannot name its parent is skipped
+        # rather than posted as an orphan.
+        if not STATE.is_file():
+            raise SystemExit("upload the full videos first")
+        done = json.loads(STATE.read_text())
+        sdone = json.loads(SHORT_STATE.read_text()) if SHORT_STATE.is_file() else {}
+        meta_all = json.loads((HERE / "metadata.json").read_text())
+        songs = json.loads((HERE / "songs.json").read_text())
+        hook_titles = {}
+        hp = HERE / "hook_titles.json"
+        if hp.is_file():
+            hook_titles = json.loads(hp.read_text())
+
+        def slug_of(song):
+            at = "".join(c for c in song["t"]
+                         if c.isascii() and (c.isalnum() or c in "-_ "))
+            sl = at.strip().replace(" ", "-").lower().strip("-")
+            return sl if len(sl) >= 3 else song["k"]
+
+        song_by_slug = {slug_of(x): x for x in songs}
+        meta_by_key = {m["key"]: m for m in meta_all}
+
+        files = sorted(SHORTS.glob("*-short.mp4"))
+        if not files:
+            raise SystemExit(f"no shorts in {SHORTS}")
+        ok = fail = skip = 0
+        for f in files:
+            slug = f.name[:-len("-short.mp4")]
+            if slug in sdone:
+                skip += 1
+                continue
+            if slug in NEVER_PUBLIC:
+                print(f"  skipped {slug:34} (held back deliberately)")
+                skip += 1
+                continue
+            parent = done.get(slug) or done.get(f"static-{slug}")
+            if not parent:
+                print(f"  skipped {slug:34} (no full video uploaded)")
+                skip += 1
+                continue
+            song = find_song(slug, song_by_slug)
+            meta = meta_by_key.get(song["k"]) if song else None
+            if not meta:
+                print(f"  skipped {slug:34} (no metadata)")
+                skip += 1
+                continue
+
+            base = hook_titles.get(song["k"], meta["title"])
+            # YouTube caps titles at 100 characters and the #Shorts tag has to
+            # survive the truncation, so the room it needs comes off the title.
+            tail = " #Shorts"
+            title = base[:100 - len(tail)].rstrip() + tail
+            desc = (f"{song['t']} — {song['ar']}\n\n"
+                    f"Full video: https://youtu.be/{parent}\n\n"
+                    f"#AIMTV #Shorts #{''.join(song['ar'].split())}")
+            tags = [t for t in meta.get("tags", [])][:12] + ["aimtv", "shorts"]
+            try:
+                vid = upload_video(f, {"title": title, "description": desc,
+                                       "tags": tags}, None)
+                # upload_video always inserts private; a Short that stays
+                # private is invisible, so flip it in the same breath.
+                _req(f"{API}/videos?part=status",
+                     json.dumps({"id": vid, "status": {
+                         "privacyStatus": "public",
+                         "selfDeclaredMadeForKids": False,
+                         "license": "youtube",
+                         "embeddable": True,
+                         "publicStatsViewable": True,
+                     }}).encode(),
+                     {**auth_header(), "Content-Type": "application/json"},
+                     method="PUT")
+                sdone[slug] = vid
+                SHORT_STATE.write_text(json.dumps(sdone, indent=1))
+                ok += 1
+                print(f"  short   {slug:28} https://youtu.be/{vid}")
+            except Exception as e:
+                fail += 1
+                print(f"  FAILED  {slug:34} {e}")
+        print(f"\n  {ok} shorts up, {skip} skipped, {fail} failed")
+        return
+
     if a.publish:
         if not STATE.is_file():
             raise SystemExit("nothing uploaded yet")
         done = json.loads(STATE.read_text())
         ok = fail = 0
         for slug, vid in sorted(done.items()):
+            if slug in NEVER_PUBLIC:
+                print(f"  skipped {slug:34} (held back deliberately)")
+                continue
             # videos.update replaces the whole part it is given, so every
             # field set at insert has to be restated or it reverts to default.
             body = {"id": vid, "status": {
