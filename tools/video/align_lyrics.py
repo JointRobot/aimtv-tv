@@ -10,7 +10,7 @@ accuracy, never wrong words.
 
 Needs network on first run to fetch the model, so run it on the render box.
 """
-import argparse, json, re, sys, unicodedata
+import argparse, difflib, json, re, sys, unicodedata
 from pathlib import Path
 
 
@@ -47,6 +47,19 @@ def transcribe(audio: Path, model_size: str, threads: int,
     return words, info.language
 
 
+def similar(a: str, b: str) -> float:
+    """How alike two words are, 0 to 1.
+
+    Transliteration is not spelling: Suno writes "leharon" where Whisper
+    hears "laharon", and both are right. Exact matching throws away every
+    such line, so compare by similarity and accept a close miss."""
+    if a == b:
+        return 1.0
+    if abs(len(a) - len(b)) > 4:
+        return 0.0
+    return difflib.SequenceMatcher(None, a, b).ratio()
+
+
 def align(lines: list[str], words: list[tuple[str, float, float]]):
     """Walk the lyric lines through the word stream in order.
 
@@ -64,11 +77,12 @@ def align(lines: list[str], words: list[tuple[str, float, float]]):
             span = words[start:start + len(toks)]
             if not span:
                 break
-            hits = sum(1 for a, b in zip(toks, [w[0] for w in span]) if a == b)
+            hits = sum(similar(a, b)
+                       for a, b in zip(toks, [w[0] for w in span]))
             score = hits / len(toks) - (start - i) * 0.012
             if score > best_score:
                 best, best_score = (start, span), score
-        if not best or best_score < 0.18:
+        if not best or best_score < 0.42:
             out.append([None, None, line])          # unmatched; filled later
             continue
         start, span = best
