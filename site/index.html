@@ -62,7 +62,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 .albumcard.now .cov{border-radius:10%}
 .lyr{position:absolute;left:5%;right:5%;top:24%;bottom:36%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:3;pointer-events:none;gap:clamp(2px,.6vw,8px)}
 .lyr .pv,.lyr .nx{font-family:var(--f-display);font-weight:800;font-size:clamp(10px,2.1cqw,26px);color:rgba(243,233,210,.42);min-height:1.1em;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lyr .cur{font-family:var(--f-display);font-weight:900;font-size:clamp(14px,4.8cqw,60px);line-height:1.02;max-width:100%;text-wrap:balance;color:var(--paper);background:linear-gradient(90deg,var(--padmini) 0 calc(var(--p,0)*1%),var(--paper) calc(var(--p,0)*1%) 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 3px 10px rgba(0,0,0,.7));animation:lyin .35s ease-out}@supports not ((background-clip:text) or (-webkit-background-clip:text)){.lyr .cur{-webkit-text-fill-color:var(--paper)}}
+.lyr .cur{font-family:var(--f-display);font-weight:900;font-size:clamp(14px,4.8cqw,60px);line-height:1.02;max-width:100%;text-wrap:balance;color:#fff;filter:drop-shadow(0 3px 10px rgba(0,0,0,.7));animation:lyin .35s ease-out}
 .lyr .cur.ttl{background:none;color:rgba(243,233,210,.85);font-size:clamp(13px,3.6cqw,44px)}
 @keyframes lyin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 /* weekly polish 22 Nov: lyric/title legibility over bright plates, cover breathes while a song is on, live dot pulse */
