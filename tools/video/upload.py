@@ -250,14 +250,25 @@ def _flatkey(s: str) -> str:
     return "".join(c for c in s.lower() if c.isalnum())
 
 
-def find_song(slug: str, by_slug: dict) -> dict | None:
-    """Resolve a video filename to its song, Score renders included.
+# Renderers prefix their output by album: static-<slug>.mp4 for the Score
+# visualizers, katha-<slug>.mp4 for the deity films. Each new prefix has
+# silently skipped a whole album until someone noticed, so they live here
+# together and a new renderer adds one line rather than a new bug.
+RENDER_PREFIXES = ("static-", "katha-")
 
-    Score visualizers are written as static-<slug>.mp4, so the bare slug and
-    the flattened form are both tried before giving up."""
-    bare = slug.removeprefix("static-")
-    return (by_slug.get(slug) or by_slug.get(bare)
-            or {_flatkey(k): v for k, v in by_slug.items()}.get(_flatkey(bare)))
+
+def find_song(slug: str, by_slug: dict) -> dict | None:
+    """Resolve a video filename to its song, whichever renderer wrote it."""
+    candidates = [slug]
+    for p in RENDER_PREFIXES:
+        if slug.startswith(p):
+            candidates.append(slug[len(p):])
+    flat = {_flatkey(k): v for k, v in by_slug.items()}
+    for c in candidates:
+        hit = by_slug.get(c) or flat.get(_flatkey(c))
+        if hit:
+            return hit
+    return None
 
 
 def ensure_playlist(title: str, description: str, cache: dict,
