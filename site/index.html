@@ -589,7 +589,7 @@ body[data-theme=newyear] .slogo::before{content:"\2733 \2736";opacity:1;color:#8
 #topSongs li{grid-template-columns:30px 30px minmax(0,1fr) auto}
 .chart .rowplay{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--saffron);cursor:pointer;font-size:10px;padding:0 0 0 2px}.chart .rowplay:hover{background:var(--saffron);color:#1a120b}
 .playchart{font-size:10px;padding:5px 10px;letter-spacing:.06em}
-.chart li.go{cursor:pointer}.chart li.go:hover .nm b{color:#e0b04a}
+#albumlist li,#filllist li{transition:background-color .2s}#albumlist li:hover,#filllist li:hover{background:rgba(224,176,74,.07)}.chart li.go{cursor:pointer}.chart li.go:hover .nm b{color:#e0b04a}
 .shw{margin:0 0 28px}.shw h3{margin:0 0 4px}.shw>p{color:var(--dim);margin:0 0 12px;max-width:68ch}
 
 .pgal{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 26px}
@@ -1503,7 +1503,7 @@ function pickSong(){if(songI>SONGS.length*2){QUEUE.splice(0,songI-SONGS.length);
 function playSong(){
   stopSong();hush();setOnAir("aimtv");
   const t=curSong||pickSong(),n=SONGS.indexOf(t),isAlbum=MUSIC.album.tracks.includes(t);if(unlocked&&!document.body.classList.contains("bc")&&!paused)bump("play",sid(t),1);
-  showCard(t,"AIMTV Music · Now playing",isAlbum,n%12,Math.min(SONGS.length,12),true);lyrKey="";lyrSet("","♪ "+t.t+" ♪","",true);
+  showCard(t,"AIMTV Music · Now playing",isAlbum,n%12,Math.min(SONGS.length,12),true);{const lr=$("lowerRole");if(lr&&t.ar)lr.textContent="By "+t.ar}lyrKey="";lyrSet("","♪ "+t.t+" ♪","",true);
   $("lowerName").textContent="AIMTV Music";
   setSubs("Now playing: "+t.t,(GENRE_RG[t.s]||t.s)+" · "+(t.ar||MUSIC.album.artist),"");
   const tok=++songTok;
