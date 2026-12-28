@@ -677,6 +677,13 @@ body.bc .subs .l1{font-size:23px}body.bc .subs .l2 span{font-size:18px}body.bc .
 .lyr .pv,.lyr .nx{color:rgba(243,233,210,.74)}
 .albumcard.now:has([data-sc="pp"][aria-label="Play"])::before{animation-play-state:paused}
 @media (prefers-reduced-motion:reduce){.albumcard.now::before{animation:none}}
+/* weekly polish 28 Dec: power overlay blurs the scene behind it (the song title no longer collides with the button), ticker fades out at the right edge, Music card glows with the beat while a song plays */
+.power{-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+.ticker{-webkit-mask-image:linear-gradient(90deg,#000 94%,transparent);mask-image:linear-gradient(90deg,#000 94%,transparent)}
+@keyframes ng{50%{box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 30px rgba(242,194,48,.26)}}
+.albumcard.now{animation:ng 2.4s ease-in-out infinite}
+.albumcard.now:has([data-sc="pp"][aria-label="Play"]){animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.albumcard.now{animation:none}}
 /* weekly polish 30 Nov: corner signs clear the channel bug, Baba's lamp flames sway, YouTube LIVE dot pulses again */
 .scene .stxt{translate:0 60px}@media (max-width:600px){.scene .stxt{translate:0 135px}}
 .scene g>path.blink[fill="#ffe27a"]{transform-box:fill-box;transform-origin:50% 100%;animation:flame .9s ease-in-out infinite alternate}
