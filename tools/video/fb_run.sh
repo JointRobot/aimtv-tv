@@ -37,15 +37,26 @@ tok = p.read_text().strip()
 # Pasting into the Cloud Shell terminal has repeated the clipboard 3x and 4x
 # on this setup, producing a clean-looking string that Facebook rejects as
 # malformed. If the value is an exact repetition, keep one copy.
-for k in range(2, 11):
-    if len(tok) % k == 0:
-        unit = len(tok) // k
-        if tok == tok[:unit] * k:
-            print(f"  paste repeated {k}x, trimmed to {unit} bytes")
-            tok = tok[:unit]
-            p.write_text(tok)
-            p.chmod(0o600)
-            break
+def unrepeat(s):
+    # Reduce until stable: 4 copies fold to 2, then 2 fold to 1.
+    changed = True
+    while changed:
+        changed = False
+        for k in range(2, 11):
+            if len(s) % k == 0:
+                unit = len(s) // k
+                if unit and s == s[:unit] * k:
+                    s = s[:unit]
+                    changed = True
+                    break
+    return s
+
+trimmed = unrepeat(tok)
+if trimmed != tok:
+    print(f"  paste was repeated, trimmed {len(tok)} -> {len(trimmed)} bytes")
+    tok = trimmed
+    p.write_text(tok)
+    p.chmod(0o600)
 
 def graph(path):
     r = urllib.request.Request("https://graph.facebook.com/v21.0/" + path,
