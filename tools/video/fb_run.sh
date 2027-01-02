@@ -34,6 +34,19 @@ page_id = os.environ["FB_PAGE_ID"]
 p = pathlib.Path(".fbtok")
 tok = p.read_text().strip()
 
+# Pasting into the Cloud Shell terminal has repeated the clipboard 3x and 4x
+# on this setup, producing a clean-looking string that Facebook rejects as
+# malformed. If the value is an exact repetition, keep one copy.
+for k in range(2, 11):
+    if len(tok) % k == 0:
+        unit = len(tok) // k
+        if tok == tok[:unit] * k:
+            print(f"  paste repeated {k}x, trimmed to {unit} bytes")
+            tok = tok[:unit]
+            p.write_text(tok)
+            p.chmod(0o600)
+            break
+
 def graph(path):
     r = urllib.request.Request("https://graph.facebook.com/v21.0/" + path,
                                headers={"Authorization": "Bearer " + tok})
