@@ -16,19 +16,57 @@ exec >>"$LOG" 2>&1
 echo "=== $(date -Is) start mode=$MODE limit=$LIMIT ==="
 
 cd ~/aimtv-tv/tools/video || { echo "no tools/video"; exit 1; }
-
 [ -s .fbtok ] || { echo "no .fbtok on this box"; exit 1; }
-export FB_PAGE_ID="${FB_PAGE_ID:-572970375895953}"
-export FB_PAGE_TOKEN="$(cat .fbtok)"
 
 # The Graph id is NOT the number in the page's web URL (61572144958268).
-# Confirm the token really drives the AIMTV page before sending 4 GB at it.
+export FB_PAGE_ID="${FB_PAGE_ID:-572970375895953}"
+
+# The Graph API Explorer hands out a USER token by default and only gives a
+# page token if its "User or Page" selector is set -- and it silently reverts.
+# Rather than rely on whoever is pasting to notice, accept either: if what we
+# hold is a user token, trade it for the page's own token here. The page token
+# never has to cross a clipboard, which is where three pastes of the wrong
+# value came from in the first place.
+python3 - <<'PYEOF' || exit 1
+import json, sys, urllib.request, urllib.error, os, pathlib
+
+page_id = os.environ["FB_PAGE_ID"]
+p = pathlib.Path(".fbtok")
+tok = p.read_text().strip()
+
+def graph(path):
+    r = urllib.request.Request("https://graph.facebook.com/v21.0/" + path,
+                               headers={"Authorization": "Bearer " + tok})
+    try:
+        return json.load(urllib.request.urlopen(r))
+    except urllib.error.HTTPError as e:
+        print("  graph error:", e.read()[:200].decode("utf8", "replace"))
+        sys.exit(1)
+
+me = graph("me?fields=id,name")
+if me.get("id") == page_id:
+    print("  already a page token for", me.get("name"))
+    sys.exit(0)
+
+print("  holding a user token for", me.get("name"), "- exchanging")
+for pg in graph("me/accounts?fields=id,name,access_token").get("data", []):
+    print("   page:", pg["id"], pg["name"])
+    if pg["id"] == page_id:
+        p.write_text(pg["access_token"])
+        p.chmod(0o600)
+        print("  page token stored,", len(pg["access_token"]), "bytes")
+        sys.exit(0)
+print("  AIMTV not among this user's pages -- aborting")
+sys.exit(1)
+PYEOF
+
+export FB_PAGE_TOKEN="$(cat .fbtok)"
 who=$(curl -s -H "Authorization: Bearer $FB_PAGE_TOKEN" \
       "https://graph.facebook.com/v21.0/me?fields=id,name")
 echo "token identifies: $who"
 case "$who" in
   *"$FB_PAGE_ID"*) ;;
-  *) echo "token does not match FB_PAGE_ID -- aborting"; exit 1 ;;
+  *) echo "token still does not match FB_PAGE_ID -- aborting"; exit 1 ;;
 esac
 
 args=(--all)
